@@ -29,7 +29,7 @@
 
 **Next executable steps:**
 1. Load real content once Aura Plus supplies it. Delete the `isDemo` records, or reset the dev database and skip `seed:dev`.
-2. Create the first migration (`pnpm migrate:create initial`) before the first staging deploy.
+2. The initial migration exists (`src/migrations`). After any schema change, run `pnpm migrate:create <name>` and commit it; staging and production apply migrations with `pnpm migrate`.
 3. Get Bank of Georgia sandbox credentials and run the payment contract tests against them.
 4. Set up the staging host with the app, worker, managed PostgreSQL and SMTP, then run Lighthouse and cross-browser checks there.
 5. Do a live competitor/reference audit (docs/reference-audit.md).
