@@ -189,3 +189,43 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules)', () => {
     })
   }
 })
+
+test.describe('landing page games', () => {
+  test.beforeEach(async ({ page }) => rejectCookies(page))
+
+  test('three-breath game can be played with the keyboard and unlocks the reward', async ({ page }) => {
+    await page.goto('/en')
+    const btn = page.getByRole('button', { name: /Hold to breathe in/ })
+    await btn.focus()
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.down('Space')
+      await page.waitForTimeout(4300)
+      await page.keyboard.up('Space')
+      await page.waitForTimeout(3400)
+    }
+    await expect(page.locator('.breathe').getByRole('link', { name: 'Discover your aura' })).toBeVisible()
+    await expect(page.locator('.breathe-dots span[data-on="true"]')).toHaveCount(3)
+  })
+
+  test('a short tap does not count as a breath', async ({ page }) => {
+    await page.goto('/en')
+    await page.getByRole('button', { name: /Hold to breathe in/ }).focus()
+    await page.keyboard.down('Space')
+    await page.waitForTimeout(500)
+    await page.keyboard.up('Space')
+    await page.waitForTimeout(1500)
+    await expect(page.locator('.breathe-count')).toHaveText('0 of 3 breaths')
+  })
+
+  test('aura quiz names your aura and links to real procedures', async ({ page }) => {
+    await page.goto('/en#discover')
+    const quiz = page.locator('.quiz')
+    await quiz.getByRole('button', { name: 'Begin' }).click()
+    await quiz.getByRole('button', { name: 'Longer — I want to take my time' }).click()
+    await quiz.getByRole('button', { name: 'Gentle and calming' }).click()
+    await quiz.getByRole('button', { name: 'A gift for someone' }).click()
+    await expect(quiz.getByRole('heading', { name: 'Golden Stillness' })).toBeVisible()
+    await expect(quiz.locator('.quiz-picks a').first()).toHaveAttribute('href', /\/en\/procedures\//)
+    await expect(quiz.getByRole('link', { name: /gift card/ })).toBeVisible()
+  })
+})

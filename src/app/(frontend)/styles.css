@@ -866,7 +866,7 @@ html {
 .route a {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s-4);
   padding: clamp(1.1rem, 0.8rem + 1.2vw, 1.9rem) 0;

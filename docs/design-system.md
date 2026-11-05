@@ -39,3 +39,18 @@ All four are self-hosted WOFF2 files. Georgian gets taller line height and sligh
 | Hovers, presses, menus, drawer | CSS | 160–420ms | Disabled globally |
 
 No scroll hijacking, custom cursors, autoplay sound or endless decorative loops. The optional hero video is muted, has a pause button, and is skipped for reduced motion, data-saving mode and small screens.
+
+## Landing page v2 (interactive)
+
+| Element | What it does | Tech | Accessibility / performance |
+|---|---|---|---|
+| Living aura shader | Full-bleed GPU aurora in navy/green/gold, warm glow follows the pointer, swells with each breath | Hand-written WebGL fragment shader (`components/home/AuraShader.tsx`), no three.js | DPR ≤ 1.5, renders only on screen and in a visible tab, one static frame with reduced motion, CSS surface if WebGL is missing. Replaced by the CMS hero video when one is uploaded |
+| Headline reveal | Words rise out of a mask, staggered once on load | Motion | Real text in HTML; instant with reduced motion |
+| "Hold to breathe" game | Hold (mouse, touch, Space or Enter) to inhale for 4s, release to exhale. Three full breaths unlock a reward card that links to the aura game. A short tap doesn't count | rAF + Motion | Keyboard playable, progress announced through `role=status`, light vibration on phones |
+| "Discover your aura" game | Three tap questions; the orb morphs shape (time available) and colour (preferred experience). Ends with a named aura such as "Golden Stillness" and matching published procedures with prices | Motion path morphing, `lib/finder.ts` rules | Preferences only, nothing stored or sent; disclaimer shown; full keyboard support |
+| Discovery spotlight | Gold radial light follows the pointer over the route list | CSS custom properties | Mouse only; no effect on content |
+| Programme rail | Sideways scroll-snap rail, drag with the mouse, progress bar | Native scroll | Keyboard scrollable region, no scroll hijacking |
+| Tilt gift card | Card tilts toward the pointer with a moving sheen; value chips flip the amount | Motion springs | Labelled "illustrative preview"; static with reduced motion |
+| Heading reveals | Section headings slide and unclip as they enter the viewport | CSS scroll-driven animations (`animation-timeline: view()`) | Progressive enhancement; opacity never changes, so contrast is always full |
+
+No streaks, scores, random rewards or countdowns: the "game" layer is purely experiential.

@@ -10,6 +10,23 @@
 - Tests: unit, integration and end-to-end, all passing.
 - Docs.
 
+## 5 Nov 2026 — landing page v2
+
+**Done:**
+- Interactive landing page:
+  - WebGL aura shader hero
+  - three-breath game
+  - "Discover your aura" orb game
+  - tilt gift card
+  - programme rail
+  - pointer spotlight
+  - scroll-linked headings
+- Georgian and English, desktop and mobile:
+  - zero horizontal overflow
+  - zero console errors
+  - axe clean
+- Tests: 23 browser tests (3 new game tests), 19 unit and 15 integration tests, all passing.
+
 **Next executable steps:**
 1. Load real content once Aura Plus supplies it. Delete the `isDemo` records, or reset the dev database and skip `seed:dev`.
 2. Create the first migration (`pnpm migrate:create initial`) before the first staging deploy.
