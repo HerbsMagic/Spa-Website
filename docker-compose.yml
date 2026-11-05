@@ -1,0 +1,48 @@
+# Staging-style stack: PostgreSQL (UTF-8) + web + worker.
+# NOT yet verified: Docker was not available on the build machine (see docs/launch-readiness.md).
+#   docker compose up --build
+# Provide secrets in .env (see .env.example). APP_ENV=staging forces noindex.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: aura
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: aura
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  web:
+    build: .
+    restart: always
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://aura:${POSTGRES_PASSWORD:-change-me}@db:5432/aura
+      PRIVATE_STORAGE_DIR: /data/private
+    command: sh -c "pnpm migrate && pnpm start"
+    ports:
+      - '3000:3000'
+    volumes:
+      - private:/data/private
+      - media:/app/media
+    depends_on: [db]
+
+  worker:
+    build: .
+    restart: always
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://aura:${POSTGRES_PASSWORD:-change-me}@db:5432/aura
+      PRIVATE_STORAGE_DIR: /data/private
+    command: pnpm worker
+    volumes:
+      - private:/data/private
+      - media:/app/media
+    depends_on: [db, web]
+
+volumes:
+  pgdata:
+  private:
+  media:
