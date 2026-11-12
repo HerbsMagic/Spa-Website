@@ -1,5 +1,4 @@
 import type { TaskConfig } from 'payload'
-import { siteUrl } from '@/lib/env'
 import { renderInvoicePdf, type InvoiceSnapshot } from '@/server/invoice/pdf'
 import { existsPrivate, getPrivate, putPrivate } from '@/server/storage'
 import { queueEmail, recipientsFor } from '@/server/email/outbox'

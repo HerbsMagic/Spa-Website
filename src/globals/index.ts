@@ -262,7 +262,7 @@ export const GiftCardSettings: GlobalConfig = {
   access: { read: operationsReaders, update: isOwner },
   hooks: {
     beforeChange: [
-      ({ data, req }) => {
+      ({ data }) => {
         if (data?.surcharge?.enabled) {
           const s = data.surcharge
           if (!s.approvalReference || String(s.approvalReference).trim().length < 10) {

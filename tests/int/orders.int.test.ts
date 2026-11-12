@@ -16,10 +16,19 @@ let payload: Payload
 let orders: typeof import('@/server/orders')
 let sandbox: typeof import('@/server/payments/dev-sandbox')
 let denomId: number
+let actions: typeof import('@/server/order-actions')
 
 const input = (o: Partial<Record<string, unknown>> = {}) =>
   ({
     idempotencyKey: randomUUID(),
+    kind: 'gift_card',
+    customerType: 'individual',
+    quantity: 1,
+    purchaserPhone: '',
+    companyName: '',
+    companyId: '',
+    companyAddress: '',
+    companyContact: '',
     denominationId: denomId,
     purpose: 'gift',
     purchaserName: 'Test Buyer',
@@ -27,19 +36,28 @@ const input = (o: Partial<Record<string, unknown>> = {}) =>
     recipientName: 'Test Recipient',
     recipientEmail: '',
     personalMessage: '',
-    method: 'card',
+    method: 'visa',
     acceptTerms: 'on',
     locale: 'en',
     ...o,
   }) as never
 
 beforeAll(async () => {
+  // Start every run from an empty test database. A fresh schema push never asks the
+  // interactive "create or rename column?" questions that hang a non-interactive run.
+  const { Client } = await import('pg')
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  await db.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;')
+  await db.end()
+
   const { getPayload } = await import('payload')
   const config = (await import('@/payload.config')).default
   payload = await getPayload({ config })
   orders = await import('@/server/orders')
   sandbox = await import('@/server/payments/dev-sandbox')
-  await payload.updateGlobal({ slug: 'gift-card-settings', overrideAccess: true, data: { checkoutEnabled: true, methods: ['card'], surcharge: { enabled: false, basisPoints: 0 }, invoice: { prefix: 'AP' } } })
+  actions = await import('@/server/order-actions')
+  await payload.updateGlobal({ slug: 'gift-card-settings', overrideAccess: true, data: { checkoutEnabled: true, methods: ['bank_transfer', 'visa', 'mastercard', 'amex'], invoiceTrigger: 'on_payment', amexFee: { enabled: false, basisPoints: 300 }, bank: { bankName: 'Test Bank', accountHolder: 'Aura Plus', iban: 'GE81BG0000000613646960' }, surcharge: { enabled: false, basisPoints: 0 }, invoice: { prefix: 'AP' } } as never })
   await payload.updateGlobal({ slug: 'notification-settings', overrideAccess: true, data: { orderRecipients: [{ email: 'orders@example.test' }], alertRecipients: [{ email: 'alerts@example.test' }] } })
   const existing = await payload.find({ collection: 'gift-denominations', where: { amountMinor: { equals: 10000 } }, overrideAccess: true })
   denomId = (existing.docs[0] ?? (await payload.create({ collection: 'gift-denominations', overrideAccess: true, data: { amountMinor: 10000, label: '₾100', currency: 'GEL', active: true } }))).id as number
@@ -61,18 +79,28 @@ describe('order creation', () => {
     expect(new Set(nums).size).toBe(8)
     const sorted = [...nums].sort((x, y) => x - y)
     expect(sorted[7]! - sorted[0]!).toBe(7) // consecutive
+    // The number is reserved now; the invoice itself is only issued once payment is verified.
     const invoices = await payload.count({ collection: 'invoices', where: { order: { in: results.map((r) => r.orderId) } }, overrideAccess: true })
-    expect(invoices.totalDocs).toBe(8)
+    expect(invoices.totalDocs).toBe(0)
   })
 
   it('stores amounts as an immutable snapshot and never starts as paid', async () => {
     const r = await orders.createGiftOrder(payload, input())
     const o = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
     expect(o.paymentStatus).toBe('pending_payment')
+    expect(o.orderStatus).toBe('submitted')
     expect(o.fulfilmentStatus).toBe('new')
     expect(o.valueMinor).toBe(10000)
     expect(o.totalMinor).toBe(10000)
     expect(o.isTest).toBe(true)
+  })
+
+  it('never accepts PayPal, and charges no AMEX fee until it is approved', async () => {
+    await expect(orders.createGiftOrder(payload, input({ method: 'paypal' }))).rejects.toThrow(/method_unavailable/)
+    const r = await orders.createGiftOrder(payload, input({ method: 'amex' }))
+    const o = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
+    expect(o.surchargeMinor).toBe(0)
+    expect(o.totalMinor).toBe(10000)
   })
 
   it('rejects gift orders without a recipient name', () => {
@@ -107,14 +135,17 @@ describe('payment confirmation', () => {
     expect(second.outcome).toBe('already_applied')
     const o = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
     expect(o.paymentStatus).toBe('paid')
-    expect(o.fulfilmentStatus).toBe('new') // business confirms manually
+    expect(o.orderStatus).toBe('awaiting_review') // never auto-confirmed
+    expect(o.fulfilmentStatus).toBe('new')
     expect(o.paymentConfirmedBy).toBe('provider')
+    const inv = await payload.count({ collection: 'invoices', where: { order: { equals: r.orderId } }, overrideAccess: true })
+    expect(inv.totalDocs).toBe(1) // issued on payment
     const where = (t: string): Where => ({ and: [{ order: { equals: r.orderId } }, { template: { equals: t } }] })
     expect((await payload.count({ collection: 'notifications', where: where('order-confirmed'), overrideAccess: true })).totalDocs).toBe(0)
-    // Staff confirm -> preparation + customer confirmation email + audit
-    const ops = { id: 1, collection: 'users', roles: ['operations'], email: 'ops@test' } as never
-    await payload.update({ collection: 'orders', id: r.orderId, overrideAccess: false, user: ops, data: { fulfilmentStatus: 'awaiting_preparation' } })
+    // Staff "Confirm" action -> preparation + customer confirmation email + audit
+    await actions.runOrderAction(payload, { id: r.orderId, action: 'confirm', user: { id: 1, email: 'ops@test', roles: ['operations'] } })
     const c = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
+    expect(c.orderStatus).toBe('confirmed')
     expect(c.fulfilmentStatus).toBe('awaiting_preparation')
     expect(c.confirmedBy).toBe('ops@test')
     expect((await payload.count({ collection: 'notifications', where: where('order-confirmed'), overrideAccess: true })).totalDocs).toBe(1)
@@ -144,6 +175,35 @@ describe('payment confirmation', () => {
   it('rejects forged sandbox callbacks', async () => {
     const adapter = new sandbox.DevSandboxAdapter()
     await expect(adapter.parseCallback('{"order_id":"x","nonce":"1"}', new Headers({ 'x-sandbox-signature': 'bad' }))).rejects.toThrow()
+  })
+})
+
+describe('bank transfer', () => {
+  const staff = { id: 1, email: 'ops@test', roles: ['operations'] }
+
+  it('waits for staff to verify the transfer; verification is not confirmation', async () => {
+    const r = await orders.createGiftOrder(payload, input({ method: 'bank_transfer' }))
+    const o = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
+    expect(o.paymentStatus).toBe('awaiting_bank_verification')
+    expect((await orders.startPayment(payload, r.orderId, r.accessToken)).redirectUrl).toBeNull()
+    await expect(actions.runOrderAction(payload, { id: r.orderId, action: 'confirm', user: staff })).rejects.toThrow()
+    await expect(actions.runOrderAction(payload, { id: r.orderId, action: 'verify_bank_transfer', evidence: '', user: staff })).rejects.toThrow(/transaction reference/)
+    await actions.runOrderAction(payload, { id: r.orderId, action: 'verify_bank_transfer', evidence: 'BOG stmt 4411', user: staff })
+    const v = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
+    expect(v.paymentStatus).toBe('paid')
+    expect(v.orderStatus).toBe('awaiting_review')
+    expect(v.bankTransactionRef).toBe('BOG stmt 4411')
+    expect((await payload.count({ collection: 'invoices', where: { order: { equals: r.orderId } }, overrideAccess: true })).totalDocs).toBe(1)
+    const ev = await payload.count({ collection: 'audit-events', where: { and: [{ action: { equals: 'order.bank_verified' } }, { entityId: { equals: String(r.orderId) } }] }, overrideAccess: true })
+    expect(ev.totalDocs).toBe(1)
+  })
+
+  it('reject and clarification need a reason the customer can read', async () => {
+    const r = await orders.createGiftOrder(payload, input({ method: 'bank_transfer' }))
+    await expect(actions.runOrderAction(payload, { id: r.orderId, action: 'reject', reason: 'no', user: staff })).rejects.toThrow()
+    await actions.runOrderAction(payload, { id: r.orderId, action: 'request_clarification', reason: 'Please confirm the recipient name.', user: staff })
+    const o = await payload.findByID({ collection: 'orders', id: r.orderId, overrideAccess: true })
+    expect(o.orderStatus).toBe('awaiting_clarification')
   })
 })
 
@@ -195,8 +255,9 @@ describe('checkout readiness', () => {
 })
 
 describe('invoice + notification jobs', () => {
-  it('generates an invoice PDF and queues business + customer emails with it attached', async () => {
-    const r = await orders.createGiftOrder(payload, input({ locale: 'ka', purchaserName: 'ნინო ტესტი' }))
+  it('issues the invoice PDF after payment is verified and emails it to the customer', async () => {
+    const r = await orders.createGiftOrder(payload, input({ locale: 'ka', purchaserName: 'ნინო ტესტი', method: 'bank_transfer' }))
+    await actions.runOrderAction(payload, { id: r.orderId, action: 'verify_bank_transfer', evidence: 'BOG stmt 9001', user: { id: 1, email: 'ops@test', roles: ['operations'] } })
     // Drain the queue (earlier tests leave jobs too) until this order's invoice exists.
     let inv = await payload.find({ collection: 'invoices', where: { order: { equals: r.orderId } }, overrideAccess: true, showHiddenFields: true })
     for (let i = 0; i < 20 && !inv.docs[0]?.filePath; i++) {
@@ -210,8 +271,8 @@ describe('invoice + notification jobs', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
     const notes = await payload.find({ collection: 'notifications', where: { order: { equals: r.orderId } }, overrideAccess: true })
     const templates = notes.docs.map((n) => n.template).sort()
-    expect(templates).toContain('order-business')
-    expect(templates).toContain('order-customer')
-    expect(notes.docs.every((n) => n.attachInvoice)).toBe(true)
+    expect(templates).toEqual(expect.arrayContaining(['order-received', 'staff-new', 'order-bank_verified', 'staff-paid']))
+    // The customer's "bank transfer verified" email carries the invoice.
+    expect(notes.docs.find((n) => n.template === 'order-bank_verified')?.attachInvoice).toBeTruthy()
   })
 })
