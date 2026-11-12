@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -30,7 +31,7 @@ export function TiltGiftCard({ values, label, previewNote, cta, href }: { values
           my.set(0.5)
         }}
       >
-        <div className="art-field" aria-hidden="true" />
+        <div className="gift-art" aria-hidden="true"><Image src="/images/gift-home.webp" alt="" fill sizes="(min-width: 900px) 480px, 100vw" /></div>
         <motion.div className="tilt-sheen" style={{ backgroundPositionX: sheenX }} aria-hidden="true" />
         <span className="gift-preview-mark">{label}</span>
         <span className="wordmark-name" style={{ color: 'var(--ivory)', position: 'relative' }}>

@@ -14,7 +14,8 @@ import {
   enquiryCustomerEmail,
   newsletterConfirmEmail,
 } from '@/server/email/templates'
-import { CheckoutUnavailable, createGiftOrder, findOrderByToken, giftOrderSchema, InputError, startPayment } from '@/server/orders'
+import { CheckoutUnavailable, createOrder, findOrderByToken, giftOrderSchema, InputError, orderPagePath, serviceOrderSchema, startPayment } from '@/server/orders'
+import { availableDays, getSlots, isDate } from '@/server/availability'
 import { rateLimit } from '@/server/rate-limit'
 
 export type FormState = {
@@ -180,58 +181,120 @@ export async function submitCorporate(_prev: FormState, fd: FormData): Promise<F
   }
 }
 
-export async function submitGiftOrder(_prev: FormState, fd: FormData): Promise<FormState> {
-  if (str(fd, 'website')) return { status: 'error', message: 'generic' }
-  if (!(await rateLimit('gift', 6, 60_000))) return { status: 'error', message: 'rate' }
-  const parsed = giftOrderSchema.safeParse({
-    idempotencyKey: str(fd, 'idempotencyKey'),
-    denominationId: str(fd, 'denominationId'),
-    purpose: str(fd, 'purpose'),
-    purchaserName: str(fd, 'purchaserName'),
-    purchaserEmail: str(fd, 'purchaserEmail'),
-    recipientName: str(fd, 'recipientName'),
-    recipientEmail: str(fd, 'recipientEmail'),
-    personalMessage: str(fd, 'personalMessage'),
-    method: str(fd, 'method') || 'card',
-    acceptTerms: fd.get('acceptTerms') ?? undefined,
-    locale: str(fd, 'locale'),
-  })
-  if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) }
+const checkoutFields = (fd: FormData) => ({
+  idempotencyKey: str(fd, 'idempotencyKey'),
+  locale: str(fd, 'locale'),
+  customerType: str(fd, 'customerType') || 'individual',
+  purchaserName: str(fd, 'purchaserName'),
+  purchaserEmail: str(fd, 'purchaserEmail'),
+  purchaserPhone: str(fd, 'purchaserPhone'),
+  companyName: str(fd, 'companyName'),
+  companyId: str(fd, 'companyId'),
+  companyAddress: str(fd, 'companyAddress'),
+  companyContact: str(fd, 'companyContact'),
+  method: str(fd, 'method'),
+  acceptTerms: fd.get('acceptTerms') ?? undefined,
+})
+
+/** Create the order, then send card payers to the gateway and bank-transfer payers to their order page. */
+async function placeOrder(input: Parameters<typeof createOrder>[1], tag: string): Promise<FormState> {
   let target: string
   try {
     const payload = await payloadP()
-    const order = await createGiftOrder(payload, parsed.data)
-    const orderPage = `/${parsed.data.locale}/gift-cards/order/${order.accessToken}`
-    try {
-      const { redirectUrl } = await startPayment(payload, order.orderId, order.accessToken)
-      target = redirectUrl ?? orderPage
-    } catch (err) {
-      // Order and invoice are saved; the customer can retry payment from the order page.
-      console.error('[gift] payment start failed', (err as Error).message)
-      target = `${orderPage}?failed=1`
+    const order = await createOrder(payload, input)
+    const orderPage = orderPagePath(input.locale, order.accessToken)
+    if (order.method === 'bank_transfer') {
+      target = `${orderPage}?placed=1`
+    } else {
+      try {
+        const { redirectUrl } = await startPayment(payload, order.orderId, order.accessToken)
+        target = redirectUrl ?? orderPage
+      } catch (err) {
+        // Order is saved; the customer can retry payment from the order page.
+        console.error(`[${tag}] payment start failed`, (err as Error).message)
+        target = `${orderPage}?failed=1`
+      }
     }
   } catch (err) {
     if (err instanceof CheckoutUnavailable) return { status: 'error', message: 'unavailable' }
-    if (err instanceof InputError) return { status: 'error', message: 'denomination' }
-    console.error('[gift] order failed', (err as Error).message)
+    if (err instanceof InputError) return { status: 'error', message: err.message }
+    console.error(`[${tag}] order failed`, (err as Error).message)
     return { status: 'error', message: 'generic' }
   }
   redirect(target)
 }
 
+export async function submitGiftOrder(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (str(fd, 'website')) return { status: 'error', message: 'generic' }
+  if (!(await rateLimit('gift', 6, 60_000))) return { status: 'error', message: 'rate' }
+  const parsed = giftOrderSchema.safeParse({
+    ...checkoutFields(fd),
+    kind: 'gift_card',
+    denominationId: str(fd, 'denominationId'),
+    quantity: str(fd, 'quantity') || 1,
+    purpose: str(fd, 'purpose'),
+    recipientName: str(fd, 'recipientName'),
+    recipientEmail: str(fd, 'recipientEmail'),
+    personalMessage: str(fd, 'personalMessage'),
+  })
+  if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) }
+  return placeOrder(parsed.data, 'gift')
+}
+
+export async function submitBooking(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (str(fd, 'website')) return { status: 'error', message: 'generic' }
+  if (!(await rateLimit('booking', 6, 60_000))) return { status: 'error', message: 'rate' }
+  const parsed = serviceOrderSchema.safeParse({
+    ...checkoutFields(fd),
+    kind: 'service',
+    procedureId: str(fd, 'procedureId'),
+    minutes: str(fd, 'minutes'),
+    specialistId: str(fd, 'specialistId') || undefined,
+    date: str(fd, 'date'),
+    time: str(fd, 'time'),
+    notes: str(fd, 'notes'),
+  })
+  if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) }
+  return placeOrder(parsed.data, 'booking')
+}
+
+const slotQuery = z.object({
+  procedureId: z.coerce.number().int().positive(),
+  minutes: z.coerce.number().int().positive().max(600),
+  specialistId: z.coerce.number().int().positive().nullable(),
+  date: z.string().refine(isDate),
+})
+
+/** Free start times (Tbilisi, HH:MM) for a day. */
+export async function fetchSlots(input: z.input<typeof slotQuery>): Promise<string[]> {
+  const q = slotQuery.safeParse(input)
+  if (!q.success) return []
+  if (!(await rateLimit('slots', 120, 60_000))) return []
+  return getSlots(await payloadP(), q.data)
+}
+
+/** Days (YYYY-MM-DD) with at least one free time, from `from` for `days` days. */
+export async function fetchDays(input: z.input<typeof slotQuery> & { days: number }): Promise<string[]> {
+  const q = slotQuery.safeParse({ ...input, date: input.date })
+  if (!q.success) return []
+  if (!(await rateLimit('days', 60, 60_000))) return []
+  return availableDays(await payloadP(), { ...q.data, from: q.data.date, days: Math.min(42, Math.max(1, Number(input.days) || 31)) })
+}
+
 export async function retryPayment(fd: FormData) {
   const token = str(fd, 'token')
   const locale = isLocale(str(fd, 'locale')) ? str(fd, 'locale') : 'ka'
-  if (!(await rateLimit('pay-retry', 6, 60_000))) redirect(`/${locale}/gift-cards/order/${token}?failed=1`)
+  const page = orderPagePath(locale, token)
+  if (!(await rateLimit('pay-retry', 6, 60_000))) redirect(`${page}?failed=1`)
   const payload = await payloadP()
   const order = await findOrderByToken(payload, token)
   if (!order) redirect(`/${locale}/gift-cards`)
-  let target = `/${locale}/gift-cards/order/${token}`
+  let target = page
   try {
     const { redirectUrl } = await startPayment(payload, order.id as number, token)
     if (redirectUrl) target = redirectUrl
   } catch (err) {
-    console.error('[gift] retry failed', (err as Error).message)
+    console.error('[order] retry failed', (err as Error).message)
     target += '?failed=1'
   }
   redirect(target)

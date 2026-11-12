@@ -140,6 +140,7 @@ export interface Config {
     'corporate-page': CorporatePage;
     'herbaura-page': HerbauraPage;
     'gift-card-settings': GiftCardSetting;
+    'booking-settings': BookingSetting;
     'notification-settings': NotificationSetting;
     'payload-jobs-stats': PayloadJobsStat;
   };
@@ -150,6 +151,7 @@ export interface Config {
     'corporate-page': CorporatePageSelect<false> | CorporatePageSelect<true>;
     'herbaura-page': HerbauraPageSelect<false> | HerbauraPageSelect<true>;
     'gift-card-settings': GiftCardSettingsSelect<false> | GiftCardSettingsSelect<true>;
+    'booking-settings': BookingSettingsSelect<false> | BookingSettingsSelect<true>;
     'notification-settings': NotificationSettingsSelect<false> | NotificationSettingsSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
@@ -203,6 +205,36 @@ export interface Procedure {
    */
   summary: string;
   category: number | ProcedureCategory;
+  /**
+   * e.g. "Coffee, chocolate, honey" or "Children aged 0–14".
+   */
+  note?: string | null;
+  kind?: ('treatment' | 'consultation') | null;
+  /**
+   * Round treatment icon shown on specialist profiles and the menu.
+   */
+  icon?:
+    | (
+        | 'consult'
+        | 'waves'
+        | 'cup'
+        | 'drop'
+        | 'face'
+        | 'fascia'
+        | 'stone'
+        | 'hands'
+        | 'child'
+        | 'chair'
+        | 'leaf'
+        | 'spine'
+        | 'foot'
+        | 'sculpt'
+        | 'aroma'
+        | 'compress'
+      )
+    | null;
+  fourHands?: boolean | null;
+  bookable?: boolean | null;
   experience?: ('deep' | 'gentle' | 'restore' | 'face')[] | null;
   whatHappens?: {
     root: {
@@ -463,7 +495,44 @@ export interface Specialist {
       }[]
     | null;
   experienceYears?: number | null;
+  yearsAtAura?: number | null;
+  highlights?: string | null;
+  /**
+   * If set, the profile card shows exactly these verified lines instead of the role/specialities.
+   */
+  cardLines?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Only procedures specifically confirmed for this specialist. Shown as round icons and offered in "Book a Treatment".
+   */
+  treatments?: (number | Procedure)[] | null;
+  offersConsultation?: boolean | null;
+  consultation?: (number | null) | Procedure;
+  /**
+   * Empty = default hours from Online booking settings.
+   */
+  schedule?:
+    | {
+        days: ('Mo' | 'Tu' | 'We' | 'Th' | 'Fr' | 'Sa' | 'Su')[];
+        opens: string;
+        closes: string;
+        id?: string | null;
+      }[]
+    | null;
+  timeOff?:
+    | {
+        from: string;
+        to: string;
+        id?: string | null;
+      }[]
+    | null;
+  bookable?: boolean | null;
   photo?: (number | null) | Media;
+  signature?: (number | null) | Media;
   isFounder?: boolean | null;
   /**
    * Required before credentials are shown publicly.
@@ -790,7 +859,7 @@ export interface Testimonial {
  */
 export interface LegalPage {
   id: number;
-  kind: 'privacy' | 'cookies' | 'terms' | 'accessibility';
+  kind: 'privacy' | 'cookies' | 'terms' | 'booking' | 'accessibility';
   title: string;
   body: {
     root: {
@@ -862,11 +931,40 @@ export interface Order {
   id: number;
   reference: string;
   invoiceNumber?: string | null;
-  paymentStatus: 'pending_payment' | 'paid' | 'cancelled' | 'refunded';
   /**
-   * To confirm a paid order, change this to "Awaiting Gift Card Preparation" and save. The customer is then emailed the confirmation.
+   * Use "Order actions" to verify a bank transfer. Owners may override here with a reason.
    */
+  paymentStatus: 'pending_payment' | 'awaiting_bank_verification' | 'paid' | 'cancelled' | 'refunded';
+  orderStatus:
+    'submitted' | 'awaiting_review' | 'awaiting_clarification' | 'confirmed' | 'rejected' | 'cancelled' | 'completed';
   fulfilmentStatus: 'new' | 'awaiting_preparation' | 'completed' | 'cancelled';
+  kind: 'gift_card' | 'service';
+  customerType: 'individual' | 'company';
+  procedure?: (number | null) | Procedure;
+  /**
+   * Empty = no preference
+   */
+  specialist?: (number | null) | Specialist;
+  appointmentStart?: string | null;
+  appointmentEnd?: string | null;
+  appointmentMinutes?: number | null;
+  customerNotes?: string | null;
+  lines?:
+    | {
+        description: string;
+        quantity: number;
+        unitMinor: number;
+        id?: string | null;
+      }[]
+    | null;
+  companyName?: string | null;
+  companyId?: string | null;
+  companyAddress?: string | null;
+  companyContact?: string | null;
+  bankVerifiedAt?: string | null;
+  bankVerifiedBy?: string | null;
+  bankTransactionRef?: string | null;
+  decisionReason?: string | null;
   /**
    * Required when an owner changes payment status by hand. Recorded in the audit log.
    */
@@ -875,6 +973,7 @@ export interface Order {
   purpose: 'self' | 'gift';
   purchaserName: string;
   purchaserEmail: string;
+  purchaserPhone?: string | null;
   recipientName?: string | null;
   recipientEmail?: string | null;
   personalMessage?: string | null;
@@ -1486,6 +1585,11 @@ export interface ProceduresSelect<T extends boolean = true> {
   title?: T;
   summary?: T;
   category?: T;
+  note?: T;
+  kind?: T;
+  icon?: T;
+  fourHands?: T;
+  bookable?: T;
   experience?: T;
   whatHappens?: T;
   body?: T;
@@ -1614,7 +1718,35 @@ export interface SpecialistsSelect<T extends boolean = true> {
         id?: T;
       };
   experienceYears?: T;
+  yearsAtAura?: T;
+  highlights?: T;
+  cardLines?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  treatments?: T;
+  offersConsultation?: T;
+  consultation?: T;
+  schedule?:
+    | T
+    | {
+        days?: T;
+        opens?: T;
+        closes?: T;
+        id?: T;
+      };
+  timeOff?:
+    | T
+    | {
+        from?: T;
+        to?: T;
+        id?: T;
+      };
+  bookable?: T;
   photo?: T;
+  signature?: T;
   isFounder?: T;
   credentialsApproved?: T;
   translationReady?: T;
@@ -1833,12 +1965,38 @@ export interface OrdersSelect<T extends boolean = true> {
   reference?: T;
   invoiceNumber?: T;
   paymentStatus?: T;
+  orderStatus?: T;
   fulfilmentStatus?: T;
+  kind?: T;
+  customerType?: T;
+  procedure?: T;
+  specialist?: T;
+  appointmentStart?: T;
+  appointmentEnd?: T;
+  appointmentMinutes?: T;
+  customerNotes?: T;
+  lines?:
+    | T
+    | {
+        description?: T;
+        quantity?: T;
+        unitMinor?: T;
+        id?: T;
+      };
+  companyName?: T;
+  companyId?: T;
+  companyAddress?: T;
+  companyContact?: T;
+  bankVerifiedAt?: T;
+  bankVerifiedBy?: T;
+  bankTransactionRef?: T;
+  decisionReason?: T;
   overrideReason?: T;
   overrideEvidence?: T;
   purpose?: T;
   purchaserName?: T;
   purchaserEmail?: T;
+  purchaserPhone?: T;
   recipientName?: T;
   recipientEmail?: T;
   personalMessage?: T;
@@ -2453,13 +2611,43 @@ export interface GiftCardSetting {
   checkoutEnabled?: boolean | null;
   introText?: string | null;
   /**
-   * Existing Aura Plus gift card design, shown as an illustrative preview.
+   * Existing Aura Plus gift card design (per language), shown as an illustrative preview.
    */
   cardDesign?: (number | null) | Media;
   /**
-   * Only enable methods your merchant account actually supports.
+   * Optional seasonal design (e.g. Christmas). Shown next to the regular card.
    */
-  methods?: ('card' | 'google_pay' | 'apple_pay')[] | null;
+  seasonalDesign?: (number | null) | Media;
+  /**
+   * Policy: valid for 3 months from issue.
+   */
+  validityMonths?: number | null;
+  /**
+   * Checkout shows: Bank transfer, Visa, Mastercard, American Express, then PayPal greyed out. A method not ticked here is shown as unavailable and cannot be used. Only enable card schemes your acquirer actually supports.
+   */
+  methods?:
+    ('bank_transfer' | 'visa' | 'mastercard' | 'amex' | 'paypal' | 'card' | 'google_pay' | 'apple_pay')[] | null;
+  /**
+   * Requested 3% AMEX-only fee (spec PAY-004). Keep disabled until the acquirer, card-network rules and law are confirmed.
+   */
+  amexFee?: {
+    enabled?: boolean | null;
+    /**
+     * 300 = 3%
+     */
+    basisPoints?: number | null;
+    approvalReference?: string | null;
+  };
+  bank?: {
+    bankName?: string | null;
+    accountHolder?: string | null;
+    iban?: string | null;
+    /**
+     * Optional extra line shown with the bank details.
+     */
+    instructions?: string | null;
+  };
+  invoiceTrigger?: ('on_payment' | 'on_submission') | null;
   /**
    * Disabled by default. Only enable when legally and contractually permitted (OD-08).
    */
@@ -2492,6 +2680,49 @@ export interface GiftCardSetting {
     footerNote?: string | null;
   };
   termsVersion?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "booking-settings".
+ */
+export interface BookingSetting {
+  id: number;
+  /**
+   * When off, booking buttons lead to an enquiry form instead.
+   */
+  enabled?: boolean | null;
+  /**
+   * Used for specialists without their own schedule. Leave empty to use the opening hours from Site settings.
+   */
+  hours?:
+    | {
+        days: ('Mo' | 'Tu' | 'We' | 'Th' | 'Fr' | 'Sa' | 'Su')[];
+        opens: string;
+        closes: string;
+        id?: string | null;
+      }[]
+    | null;
+  slotStepMinutes?: number | null;
+  bufferMinutes?: number | null;
+  leadHours?: number | null;
+  horizonDays?: number | null;
+  /**
+   * How many "no preference" appointments can run at the same time.
+   */
+  roomCapacity?: number | null;
+  /**
+   * Bank-transfer bookings stay held until staff verify or cancel them.
+   */
+  holdMinutes?: number | null;
+  closedDates?:
+    | {
+        date: string;
+        note?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2755,7 +2986,25 @@ export interface GiftCardSettingsSelect<T extends boolean = true> {
   checkoutEnabled?: T;
   introText?: T;
   cardDesign?: T;
+  seasonalDesign?: T;
+  validityMonths?: T;
   methods?: T;
+  amexFee?:
+    | T
+    | {
+        enabled?: T;
+        basisPoints?: T;
+        approvalReference?: T;
+      };
+  bank?:
+    | T
+    | {
+        bankName?: T;
+        accountHolder?: T;
+        iban?: T;
+        instructions?: T;
+      };
+  invoiceTrigger?: T;
   surcharge?:
     | T
     | {
@@ -2777,6 +3026,37 @@ export interface GiftCardSettingsSelect<T extends boolean = true> {
         footerNote?: T;
       };
   termsVersion?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "booking-settings_select".
+ */
+export interface BookingSettingsSelect<T extends boolean = true> {
+  enabled?: T;
+  hours?:
+    | T
+    | {
+        days?: T;
+        opens?: T;
+        closes?: T;
+        id?: T;
+      };
+  slotStepMinutes?: T;
+  bufferMinutes?: T;
+  leadHours?: T;
+  horizonDays?: T;
+  roomCapacity?: T;
+  holdMinutes?: T;
+  closedDates?:
+    | T
+    | {
+        date?: T;
+        note?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -84,7 +84,7 @@ const CUSTOMER = {
     next: 'After payment is confirmed, the Aura Plus team prepares and delivers the gift card personally.',
     view: 'View order and payment status',
     k: { ref: 'Order reference', inv: 'Invoice number', value: 'Gift card value', fee: 'Processing fee', total: 'Total payable', status: 'Payment status', rec: 'Recipient' },
-    status: { pending_payment: 'Pending payment', paid: 'Paid', cancelled: 'Cancelled', refunded: 'Refunded' },
+    status: { awaiting_bank_verification: 'Awaiting bank verification', pending_payment: 'Pending payment', paid: 'Paid', cancelled: 'Cancelled', refunded: 'Refunded' },
   },
   ka: {
     subject: (r: string) => `Aura Plus — სასაჩუქრე ბარათის შეკვეთა ${r}`,
@@ -95,7 +95,7 @@ const CUSTOMER = {
     next: 'გადახდის დადასტურების შემდეგ Aura Plus-ის გუნდი პირადად მოამზადებს და გადმოგცემთ სასაჩუქრე ბარათს.',
     view: 'შეკვეთისა და გადახდის სტატუსის ნახვა',
     k: { ref: 'შეკვეთის ნომერი', inv: 'ინვოისის ნომერი', value: 'ბარათის ღირებულება', fee: 'მომსახურების საკომისიო', total: 'გადასახდელი ჯამი', status: 'გადახდის სტატუსი', rec: 'მიმღები' },
-    status: { pending_payment: 'ელოდება გადახდას', paid: 'გადახდილია', cancelled: 'გაუქმებულია', refunded: 'დაბრუნებულია' },
+    status: { awaiting_bank_verification: 'ელოდება საბანკო გადარიცხვის დადასტურებას', pending_payment: 'ელოდება გადახდას', paid: 'გადახდილია', cancelled: 'გაუქმებულია', refunded: 'დაბრუნებულია' },
   },
 }
 

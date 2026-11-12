@@ -57,6 +57,14 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — Aura Plus admin', robots: 'noindex, nofollow' },
+    components: {
+      // Operations overview (owner / operations / analyst only)
+      beforeDashboard: ['/components/admin/OpsDashboard#OpsDashboard'],
+      graphics: {
+        Logo: '/components/admin/Graphics#AdminLogo',
+        Icon: '/components/admin/Graphics#AdminIcon',
+      },
+    },
   },
   collections: [
     // Content

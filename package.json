@@ -11,6 +11,8 @@
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "worker": "cross-env NODE_OPTIONS=--no-deprecation payload jobs:run --cron \"* * * * *\" --queue default",
     "seed:dev": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/seed-dev.ts",
+    "import:client": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/import-client-content.ts",
+    "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/seed-demo-ops.ts",
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
     "migrate": "cross-env NODE_OPTIONS=--no-deprecation payload migrate",

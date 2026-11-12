@@ -1,18 +1,20 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { AuraStatic } from '@/components/Aura'
+import { ChapterNav, ProcedureHero } from '@/components/ProcedureHero'
+import { intensityOf } from '@/lib/intensity'
 import { Breadcrumbs, FaqList, JsonLd, PersonCard, RichText } from '@/components/blocks'
 import { TrackView } from '@/components/client-bits'
 import { EnquiryForm } from '@/components/forms/Forms'
 import { Media } from '@/components/Media'
 import { getDictionary } from '@/i18n/dictionaries'
-import { alternateSlugs, findBySlug, previewMode } from '@/lib/data'
+import { listPublic, alternateSlugs, findBySlug, previewMode } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
 import { formatMoney } from '@/lib/money'
 import { buildMetadata } from '@/lib/seo'
 import { redirectToLocalizedSlug } from '@/lib/localized-redirect'
 import type { Locale } from '@/lib/locales'
+import { procedureArtwork } from '@/lib/artwork'
 import type { Faq, Media as MediaDoc, Procedure, Specialist } from '@/payload-types'
 
 export const revalidate = 600
@@ -48,51 +50,61 @@ export default async function ProcedurePage({ params, searchParams }: P) {
   }
   const base = siteUrl()
   const cat = typeof p.category === 'object' && p.category ? p.category : null
-  const specialists = (p.specialists ?? []).filter((s): s is Specialist => typeof s === 'object')
+  // Specialists confirmed for this treatment (set on each specialist profile).
+  const specialists = (await listPublic('specialists', { locale, where: { treatments: { contains: p.id } }, limit: 20, depth: 1 })) as Specialist[]
   const related = (p.related ?? []).filter((r): r is Procedure => typeof r === 'object' && r._status === 'published')
   const faqs = (p.faqs ?? []).filter((f): f is Faq => typeof f === 'object')
   const fmt = (m: number) => formatMoney(m, 'GEL', locale)
+  const experience = (p.experience ?? []) as string[]
+  const chapters = [
+    p.whatHappens && { id: 'what-happens', label: t.procedures.whatHappens },
+    p.purpose && { id: 'purpose', label: t.procedures.purpose },
+    p.suitability && { id: 'suitability', label: t.procedures.suitability },
+    p.consultation && { id: 'consultation', label: t.procedures.consultation },
+    p.preparation && { id: 'preparation', label: t.procedures.preparation },
+    faqs.length && { id: 'faq', label: t.nav.faq },
+  ].filter(Boolean) as { id: string; label: string }[]
 
   return (
     <>
       {draft ? <div className="preview-banner">{t.common.previewBanner}</div> : null}
       <TrackView event="view_item" params={{ item_id: `procedure-${p.id}`, item_category: 'procedure' }} once={`proc-${p.id}`} />
-      <section className="detail-hero">
-        <AuraStatic className="detail-aura" rings={6} strokeOpacity={0.4} />
-        <div className="container">
+      <ProcedureHero
+        crumbs={
           <Breadcrumbs
             base={base}
             label={t.common.breadcrumb}
             items={[{ name: t.nav.home, href: `/${locale}` }, { name: t.procedures.title, href: `/${locale}/procedures` }, { name: p.title }]}
           />
-          <div className="detail-grid">
-            <div>
-              {cat ? <div className="proc-cat">{cat.title}</div> : null}
-              <h1 style={{ fontSize: 'var(--step-4)' }}>{p.title}</h1>
-              <p className="lede" style={{ marginTop: 'var(--s-5)' }}>
-                {p.summary}
-              </p>
-              <ul className="facts tabular">
-                {(p.options ?? []).map((o) => (
-                  <li key={o.id}>
-                    {o.label || `${o.minutes} ${t.common.min}`}
-                    {p.priceOnRequest ? '' : ` — ${fmt(o.priceMinor)}`}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="media-arch" style={{ maxHeight: 520 }}>
-              <Media media={p.heroImage as MediaDoc} priority sizes="(min-width: 980px) 360px, 100vw" fallback="green" />
-            </div>
-          </div>
-        </div>
-      </section>
+        }
+        title={p.title}
+        summary={p.summary}
+        category={cat?.title}
+        slug={p.slug}
+        image={<Media media={p.heroImage as MediaDoc} priority sizes="(min-width: 980px) 420px, 90vw" fallbackSrc={procedureArtwork(cat?.slug, p.slug)} />}
+        options={(p.options ?? []).map((o) => ({ minutes: o.minutes, price: fmt(o.priceMinor), label: o.label }))}
+        priceOnRequest={Boolean(p.priceOnRequest)}
+        level={intensityOf(experience)}
+        bookHref={p.bookable !== false && !p.priceOnRequest ? `/${locale}/booking?p=${p.id}` : null}
+        feels={experience[0] ? t.procedures.feelsLabels[experience[0] as keyof typeof t.procedures.feelsLabels] : null}
+        t={{
+          yourTime: t.procedures.yourTime,
+          chooseTime: t.procedures.chooseTime,
+          enquireFor: t.procedures.enquireFor,
+          intensity: t.procedures.intensity,
+          feels: t.procedures.feels,
+          min: t.common.min,
+          priceOnRequest: t.common.priceOnRequest,
+          lanes: t.procedures.atlas.lanes,
+        }}
+      />
 
       <section className="section-tight" style={{ paddingTop: 0 }}>
         <div className="container detail-grid">
           <div>
+            <ChapterNav items={chapters} label={t.procedures.chapters} />
             {p.whatHappens ? (
-              <div className="detail-section">
+              <div className="detail-section chapter" id="what-happens">
                 <h2>{t.procedures.whatHappens}</h2>
                 <RichText data={p.whatHappens} />
               </div>
@@ -103,32 +115,32 @@ export default async function ProcedurePage({ params, searchParams }: P) {
               </div>
             ) : null}
             {p.purpose ? (
-              <div className="detail-section">
+              <div className="detail-section chapter" id="purpose">
                 <h2>{t.procedures.purpose}</h2>
                 <RichText data={p.purpose} />
               </div>
             ) : null}
             {p.suitability ? (
-              <div className="detail-section">
+              <div className="detail-section chapter" id="suitability">
                 <h2>{t.procedures.suitability}</h2>
                 <RichText data={p.suitability} />
               </div>
             ) : null}
             {p.consultation ? (
-              <div className="detail-section">
+              <div className="detail-section chapter" id="consultation">
                 <h2>{t.procedures.consultation}</h2>
                 <RichText data={p.consultation} />
               </div>
             ) : null}
             {p.preparation ? (
-              <div className="detail-section">
+              <div className="detail-section chapter" id="preparation">
                 <h2>{t.procedures.preparation}</h2>
                 <p className="prose">{p.preparation}</p>
               </div>
             ) : null}
             <p className="note">{t.procedures.healthNote}</p>
             {faqs.length ? (
-              <div className="detail-section">
+              <div className="detail-section chapter" id="faq">
                 <h2>{t.nav.faq}</h2>
                 <FaqList faqs={faqs} withSchema />
               </div>
@@ -171,17 +183,23 @@ export default async function ProcedurePage({ params, searchParams }: P) {
         <section className="section-tight">
           <div className="container">
             <h2 style={{ fontSize: 'var(--step-3)', marginBottom: 'var(--s-5)' }}>{t.procedures.related}</h2>
-            <ul className="routes">
-              {related.map((r) => (
-                <li key={r.id} className="route">
-                  <Link href={`/${locale}/procedures/${r.slug}`}>
-                    <span className="route-title" style={{ fontSize: 'var(--step-2)' }}>
-                      {r.title}
-                    </span>
-                    <span className="route-meta">{r.summary}</span>
-                  </Link>
-                </li>
-              ))}
+            <ul className="related-cards">
+              {related.map((r) => {
+                const rc = typeof r.category === 'object' && r.category ? r.category : null
+                return (
+                  <li key={r.id}>
+                    <Link href={`/${locale}/procedures/${r.slug}`} className="related-card">
+                      <span className="related-art">
+                        <Media media={r.heroImage as MediaDoc} sizes="(min-width: 900px) 30vw, 90vw" fallbackSrc={procedureArtwork(rc?.slug, r.slug)} />
+                      </span>
+                      <span className="related-body">
+                        <strong>{r.title}</strong>
+                        <span>{r.summary}</span>
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         </section>

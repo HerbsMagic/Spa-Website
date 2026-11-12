@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Breadcrumbs, JsonLd, RichText } from '@/components/blocks'
 import { Media } from '@/components/Media'
+import { SignatureMark, TreatmentIcons, initialsOf, treatmentsOf } from '@/components/SpecialistCard'
 import { getDictionary, tpl } from '@/i18n/dictionaries'
-import { alternateSlugs, findBySlug, listPublic, previewMode } from '@/lib/data'
+import { alternateSlugs, findBySlug, previewMode } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
 import { buildMetadata } from '@/lib/seo'
 import { redirectToLocalizedSlug } from '@/lib/localized-redirect'
@@ -41,62 +42,84 @@ export default async function SpecialistPage({ params, searchParams }: P) {
     notFound()
   }
   const base = siteUrl()
-  const services = await listPublic('procedures', { locale, where: { specialists: { contains: s.id } }, limit: 20, depth: 0 })
+  const treatments = treatmentsOf(s)
+  const consultationId = s.offersConsultation ? (typeof s.consultation === 'object' && s.consultation ? s.consultation.id : s.consultation) : null
+  const lines = (s.cardLines ?? []).map((l) => l.text)
   const showCredentials = s.credentialsApproved && (s.credentials?.length ?? 0) > 0
 
   return (
     <>
-      <section className="detail-hero">
+      <section className="detail-hero spec-hero">
         <div className="container">
-          <Breadcrumbs base={base} label={t.common.breadcrumb} items={[{ name: t.nav.home, href: `/${locale}` }, { name: t.specialists.title, href: `/${locale}/specialists` }, { name: s.name }]} />
-          <div className="split" style={{ alignItems: 'start' }}>
-            <div className="media-arch" style={{ maxWidth: 440 }}>
-              <Media media={s.photo as MediaDoc} priority sizes="(min-width: 900px) 440px, 100vw" fallback="navy" />
+          <Breadcrumbs base={base} label={t.common.breadcrumb} items={[{ name: t.nav.home, href: `/${locale}` }, { name: t.specialists.title2, href: `/${locale}/specialists` }, { name: s.name }]} />
+          <div className="spec-profile">
+            <div className="spec-profile-photo">
+              {s.photo ? <Media media={s.photo as MediaDoc} priority sizes="(min-width: 900px) 420px, 100vw" /> : <span className="spec-initials">{initialsOf(s.name)}</span>}
             </div>
-            <div>
-              <p className="proc-cat">{s.isFounder ? `${t.specialists.founder}, ${s.role}` : s.role}</p>
-              <h1 style={{ fontSize: 'var(--step-4)' }}>{s.name}</h1>
-              {s.experienceYears ? <p style={{ color: 'var(--text-2)', marginTop: 'var(--s-3)' }}>{tpl(t.specialists.experience, { n: s.experienceYears })}</p> : null}
-              {s.shortBio ? (
-                <p className="lede" style={{ marginTop: 'var(--s-5)' }}>
-                  {s.shortBio}
-                </p>
-              ) : null}
-              <RichText data={s.bio} />
-              {showCredentials ? (
-                <div className="detail-section">
-                  <h2 style={{ fontSize: 'var(--step-2)' }}>{t.specialists.credentials}</h2>
-                  <ul className="standards">
-                    {s.credentials!.map((c) => (
-                      <li key={c.id}>
-                        <strong>{c.title}</strong>
-                        <span>{[c.issuer, c.year].filter(Boolean).join(', ')}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {services.length ? (
-                <div className="detail-section">
-                  <h2 style={{ fontSize: 'var(--step-2)' }}>{t.specialists.services}</h2>
-                  <ul className="tag-list">
-                    {services.map((p) => (
-                      <li key={p.id}>
-                        <Link className="chip" href={`/${locale}/procedures/${p.slug}`}>
-                          {p.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              <p style={{ marginTop: 'var(--s-6)' }}>
-                <Link className="btn" href={`/${locale}/contact?specialist=${encodeURIComponent(s.name)}#enquiry`}>
-                  {t.specialists.enquire}
-                </Link>
+            <div className="spec-profile-body">
+              {s.isFounder ? <p className="spec-kicker">{t.specialists.founder}</p> : null}
+              <h1 className="spec-name">{s.name}</h1>
+              <p className="spec-role">{s.role}</p>
+              <p className="spec-years">
+                {[s.yearsAtAura ? tpl(t.specialists.yearsAt, { n: s.yearsAtAura }) : null, s.experienceYears ? tpl(t.specialists.yearsPro, { n: s.experienceYears }) : null].filter(Boolean).join(' • ')}
               </p>
+              {lines.length ? (
+                <ul className="spec-facts">
+                  {lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+              ) : s.highlights ? (
+                <p className="spec-highlights">{s.highlights}</p>
+              ) : null}
+              {treatments.length ? (
+                <div className="spec-treat">
+                  <p className="spec-label">{t.specialists.treatments}</p>
+                  <TreatmentIcons items={treatments} locale={locale} size={56} />
+                </div>
+              ) : null}
+              <div className="spec-foot">
+                <SignatureMark s={s} />
+                <div className="spec-book">
+                  {consultationId ? (
+                    <Link className="btn btn-ghost btn-sm" href={`/${locale}/booking?s=${s.id}&p=${consultationId}&step=date`}>
+                      {t.specialists.bookConsultation}
+                    </Link>
+                  ) : null}
+                  {treatments.length ? (
+                    <Link className="btn btn-sm" href={`/${locale}/booking?s=${s.id}&step=service`}>
+                      {t.specialists.bookTreatment}
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
             </div>
           </div>
+        </div>
+      </section>
+      <section className="section-tight">
+        <div className="container-narrow spec-bio">
+          <h2>{t.specialists.biography}</h2>
+          {s.shortBio ? <p className="lede">{s.shortBio}</p> : null}
+          <RichText data={s.bio} />
+          {showCredentials ? (
+            <div className="detail-section">
+              <h2 style={{ fontSize: 'var(--step-2)' }}>{t.specialists.credentials}</h2>
+              <ul className="standards">
+                {s.credentials!.map((c) => (
+                  <li key={c.id}>
+                    <strong>{c.title}</strong>
+                    <span>{[c.issuer, c.year].filter(Boolean).join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <p style={{ marginTop: 'var(--s-6)' }}>
+            <Link className="spec-more" href={`/${locale}/specialists`}>
+              ← {t.specialists.allSpecialists}
+            </Link>
+          </p>
         </div>
       </section>
       <JsonLd

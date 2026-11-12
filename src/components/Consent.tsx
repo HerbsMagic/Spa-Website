@@ -81,7 +81,8 @@ function ConsentDialog({
     marketing: current?.marketing ?? false,
     externalMedia: current?.externalMedia ?? false,
   })
-  const all = { analytics: true, marketing: true, externalMedia: true }
+  // No marketing tags are used on the site (cookie audit, Nov 2026), so marketing is never switched on.
+  const all = { analytics: true, marketing: false, externalMedia: true }
   const none = { analytics: false, marketing: false, externalMedia: false }
   const cat = (key: keyof Choice, label: string, text: string) => (
     <div className="consent-cat">
@@ -113,7 +114,6 @@ function ConsentDialog({
           </div>
           {cat('analytics', t.analytics, t.analyticsText)}
           {cat('externalMedia', t.externalMedia, t.externalMediaText)}
-          {cat('marketing', t.marketing, t.marketingText)}
         </div>
       ) : null}
       <div className="consent-actions">

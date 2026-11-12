@@ -5,6 +5,7 @@ import type { Article, Faq, Media as MediaDoc, Program, Specialist, Testimonial 
 import { plural, type Dictionary } from '@/i18n/dictionaries'
 import { formatMoney } from '@/lib/money'
 import { Media } from './Media'
+import { articleArtwork, programArtwork } from '@/lib/artwork'
 import { IconArrow, IconPlus } from './icons'
 
 export function RichText({ data, className = 'prose' }: { data?: unknown; className?: string }) {
@@ -140,7 +141,7 @@ export function ProgramCard({ p, locale, common, priceFromLabel }: { p: Program;
   return (
     <Link className="program-card" href={`/${locale}/programs/${p.slug}`}>
       <div className="media">
-        <Media media={p.heroImage as MediaDoc} sizes="(min-width: 900px) 50vw, 100vw" fallback="green" />
+        <Media media={p.heroImage as MediaDoc} sizes="(min-width: 900px) 50vw, 100vw" fallbackSrc={programArtwork(p.slug)} />
       </div>
       <span className="days">
         {plural(p.durationDays, common.dayOne, common.days)}
@@ -159,7 +160,7 @@ export function ArticleCard({ a, locale, lead = false }: { a: Article; locale: s
     <article className={`article-card ${lead ? 'lead-article' : ''}`}>
       <Link href={`/${locale}/journal/${a.slug}`}>
         <div className="media">
-          <Media media={a.heroImage as MediaDoc} sizes={lead ? '(min-width: 820px) 66vw, 100vw' : '(min-width: 820px) 33vw, 100vw'} fallback="linen" />
+          <Media media={a.heroImage as MediaDoc} sizes={lead ? '(min-width: 820px) 66vw, 100vw' : '(min-width: 820px) 33vw, 100vw'} fallbackSrc={articleArtwork(a.slug)} />
         </div>
         <div className="meta">{[cat, date].filter(Boolean).join(' · ')}</div>
         <h3 style={lead ? { fontSize: 'var(--step-3)' } : undefined}>{a.title}</h3>

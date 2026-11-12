@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { HREFLANG, type Locale } from './locales'
 import { isIndexable, siteUrl } from './env'
+import { pageArtwork } from './artwork'
 
 type MetaInput = {
   locale: Locale
@@ -21,7 +22,7 @@ export function buildMetadata(m: MetaInput): Metadata {
   for (const [l, p] of Object.entries(m.paths) as [Locale, string][]) languages[HREFLANG[l]] = `${base}/${l}${p}`
   if (m.paths.ka !== undefined) languages['x-default'] = `${base}/ka${m.paths.ka}`
   const index = isIndexable() && !m.noindex
-  const img = m.image?.url ? [{ url: m.image.url.startsWith('http') ? m.image.url : `${base}${m.image.url}`, width: m.image.width ?? undefined, height: m.image.height ?? undefined, alt: m.image.alt ?? undefined }] : undefined
+  const img = m.image?.url ? [{ url: m.image.url.startsWith('http') ? m.image.url : `${base}${m.image.url}`, width: m.image.width ?? undefined, height: m.image.height ?? undefined, alt: m.image.alt ?? undefined }] : [{ url: `${base}${pageArtwork(self)}`, width: 1536, height: 1024, alt: 'Aura Plus wellness artwork' }]
   return {
     title: m.title,
     description: m.description ?? undefined,

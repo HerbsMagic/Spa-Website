@@ -5,6 +5,7 @@ import { TrackView } from '@/components/client-bits'
 import { EnquiryForm } from '@/components/forms/Forms'
 import { IconArrow, IconCheck } from '@/components/icons'
 import { Media } from '@/components/Media'
+import { programArtwork } from '@/lib/artwork'
 import { ProgramTimeline } from '@/components/ProgramTimeline'
 import { getDictionary, plural } from '@/i18n/dictionaries'
 import { alternateSlugs, findBySlug, previewMode } from '@/lib/data'
@@ -65,7 +66,7 @@ export default async function ProgramPage({ params, searchParams }: P) {
       <TrackView event="view_item" params={{ item_id: `program-${p.id}`, item_category: 'program' }} once={`prog-${p.id}`} />
       <section className="program-cover on-dark" style={{ background: 'var(--green-900)' }}>
         <div className="media">
-          <Media media={p.heroImage as MediaDoc} priority sizes="100vw" fallback="green" />
+          <Media media={p.heroImage as MediaDoc} priority sizes="100vw" fallbackSrc={programArtwork(p.slug)} />
         </div>
         <div className="container">
           <Breadcrumbs base={base} label={t.common.breadcrumb} items={[{ name: t.nav.home, href: `/${locale}` }, { name: t.programs.title, href: `/${locale}/programs` }, { name: p.title }]} />

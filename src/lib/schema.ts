@@ -21,7 +21,7 @@ type Site = {
 /** Only verified, visible facts. Fields the owner has not supplied are omitted, never invented. */
 export function localBusinessSchema(site: Site, locale: string) {
   const base = siteUrl()
-  const logo = site.logo && typeof site.logo === 'object' ? (site.logo as { url?: string }).url : null
+  const logo = (site.logo && typeof site.logo === 'object' ? (site.logo as { url?: string }).url : null) || '/brand/aura-plus-logo.svg'
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': site.businessType || 'HealthAndBeautyBusiness',

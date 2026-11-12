@@ -257,7 +257,7 @@ export const HerbauraPage: GlobalConfig = {
 
 export const GiftCardSettings: GlobalConfig = {
   slug: 'gift-card-settings',
-  label: 'Gift cards & payments',
+  label: 'Payments, invoices & gift cards',
   admin: { group: 'Settings' },
   access: { read: operationsReaders, update: isOwner },
   hooks: {
@@ -300,19 +300,61 @@ export const GiftCardSettings: GlobalConfig = {
       admin: { description: 'When off, the gift card page shows the values but asks visitors to enquire instead.' },
     },
     { name: 'introText', type: 'textarea', localized: true },
-    { name: 'cardDesign', type: 'upload', relationTo: 'media', admin: { description: 'Existing Aura Plus gift card design, shown as an illustrative preview.' } },
+    { name: 'cardDesign', type: 'upload', relationTo: 'media', localized: true, admin: { description: 'Existing Aura Plus gift card design (per language), shown as an illustrative preview.' } },
+    { name: 'seasonalDesign', type: 'upload', relationTo: 'media', localized: true, admin: { description: 'Optional seasonal design (e.g. Christmas). Shown next to the regular card.' } },
+    { name: 'validityMonths', type: 'number', defaultValue: 3, min: 1, max: 60, admin: { description: 'Policy: valid for 3 months from issue.' } },
     {
       name: 'methods',
       label: 'Payment methods offered',
       type: 'select',
       hasMany: true,
-      defaultValue: ['card'],
+      defaultValue: ['bank_transfer', 'visa', 'mastercard'],
       options: [
-        { label: 'Card (hosted payment page)', value: 'card' },
+        { label: 'Direct bank transfer (manual verification)', value: 'bank_transfer' },
+        { label: 'Visa (payment gateway)', value: 'visa' },
+        { label: 'Mastercard (payment gateway)', value: 'mastercard' },
+        { label: 'American Express (payment gateway)', value: 'amex' },
+        { label: 'PayPal (future — keep off until configured)', value: 'paypal' },
+        { label: 'Card — legacy single option', value: 'card' },
         { label: 'Google Pay (via provider page)', value: 'google_pay' },
         { label: 'Apple Pay (via provider page)', value: 'apple_pay' },
       ],
-      admin: { description: 'Only enable methods your merchant account actually supports.' },
+      admin: {
+        description:
+          'Checkout shows: Bank transfer, Visa, Mastercard, American Express, then PayPal greyed out. A method not ticked here is shown as unavailable and cannot be used. Only enable card schemes your acquirer actually supports.',
+      },
+    },
+    {
+      name: 'amexFee',
+      label: 'American Express fee',
+      type: 'group',
+      admin: { description: 'Requested 3% AMEX-only fee (spec PAY-004). Keep disabled until the acquirer, card-network rules and law are confirmed.' },
+      fields: [
+        { name: 'enabled', type: 'checkbox', defaultValue: false },
+        { name: 'basisPoints', type: 'number', defaultValue: 300, admin: { description: '300 = 3%' } },
+        { name: 'approvalReference', type: 'textarea' },
+      ],
+    },
+    {
+      name: 'bank',
+      label: 'Bank transfer details',
+      type: 'group',
+      fields: [
+        { name: 'bankName', type: 'text', localized: true, defaultValue: 'Bank of Georgia' },
+        { name: 'accountHolder', type: 'text', localized: true },
+        { name: 'iban', label: 'IBAN', type: 'text', validate: (v: unknown) => (!v || /^GE\d{2}[A-Z]{2}\d{16}$/.test(String(v).replace(/\s/g, '')) ? true : 'Georgian IBAN: GE + 2 digits + 2 letters + 16 digits') },
+        { name: 'instructions', type: 'textarea', localized: true, admin: { description: 'Optional extra line shown with the bank details.' } },
+      ],
+    },
+    {
+      name: 'invoiceTrigger',
+      label: 'When is the PDF invoice issued?',
+      type: 'select',
+      defaultValue: 'on_payment',
+      options: [
+        { label: 'After payment is verified (recommended, spec INV-003)', value: 'on_payment' },
+        { label: 'As soon as the order is submitted (payment request)', value: 'on_submission' },
+      ],
     },
     {
       name: 'surcharge',
@@ -369,4 +411,67 @@ export const NotificationSettings: GlobalConfig = {
   ],
 }
 
-export const globals = [SiteSettings, HomePage, AboutPage, CorporatePage, HerbauraPage, GiftCardSettings, NotificationSettings]
+export const BookingSettings: GlobalConfig = {
+  slug: 'booking-settings',
+  label: 'Online booking',
+  admin: { group: 'Settings' },
+  access: { read: () => true, update: isOwner },
+  hooks,
+  fields: [
+    { name: 'enabled', type: 'checkbox', defaultValue: true, admin: { description: 'When off, booking buttons lead to an enquiry form instead.' } },
+    {
+      name: 'hours',
+      label: 'Default working hours (Tbilisi time)',
+      type: 'array',
+      admin: { description: 'Used for specialists without their own schedule. Leave empty to use the opening hours from Site settings.' },
+      fields: [
+        { name: 'days', type: 'select', hasMany: true, required: true, options: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] },
+        { name: 'opens', type: 'text', required: true, defaultValue: '10:00' },
+        { name: 'closes', type: 'text', required: true, defaultValue: '20:00' },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'slotStepMinutes', type: 'number', defaultValue: 30, min: 5, max: 120 },
+        { name: 'bufferMinutes', label: 'Break between appointments (min)', type: 'number', defaultValue: 15, min: 0, max: 120 },
+        { name: 'leadHours', label: 'Earliest booking (hours ahead)', type: 'number', defaultValue: 3, min: 0, max: 168 },
+        { name: 'horizonDays', label: 'Bookable days ahead', type: 'number', defaultValue: 60, min: 1, max: 365 },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'roomCapacity',
+          label: 'Parallel appointments (no specialist preference)',
+          type: 'number',
+          defaultValue: 2,
+          min: 1,
+          max: 20,
+          admin: { description: 'How many "no preference" appointments can run at the same time.' },
+        },
+        {
+          name: 'holdMinutes',
+          label: 'Hold unpaid card bookings for (min)',
+          type: 'number',
+          defaultValue: 30,
+          min: 5,
+          max: 240,
+          admin: { description: 'Bank-transfer bookings stay held until staff verify or cancel them.' },
+        },
+      ],
+    },
+    {
+      name: 'closedDates',
+      label: 'Closed dates (holidays)',
+      type: 'array',
+      fields: [
+        { name: 'date', type: 'date', required: true, admin: { date: { pickerAppearance: 'dayOnly' } } },
+        { name: 'note', type: 'text' },
+      ],
+    },
+  ],
+}
+
+export const globals = [SiteSettings, HomePage, AboutPage, CorporatePage, HerbauraPage, GiftCardSettings, BookingSettings, NotificationSettings]

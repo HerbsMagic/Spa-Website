@@ -1,4 +1,5 @@
 'use client'
+import { Brand } from './Brand'
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -35,27 +36,31 @@ export function Header(p: HeaderProps) {
   const [scrolled, setScrolled] = useState(false)
   const L = (s: string) => `/${p.locale}${s}`
 
+  // Client brief: Home | Our Services | About | Our Specialists | The Centre | Contact
   const groups: (NavGroup | NavItem)[] = [
+    { href: L(''), label: p.t.home },
     {
-      label: p.t.treatments,
+      label: p.t.services,
       items: [
         { href: L('/procedures'), label: p.t.procedures },
-        { href: L('/programs'), label: p.t.programs },
+        { href: L('/booking'), label: p.t.booking },
+        { href: L('/gift-cards'), label: p.t.giftCards },
         { href: L('/find-your-aura'), label: p.t.finder },
+        { href: L('/business'), label: p.t.business },
       ],
     },
     {
       label: p.t.about,
       items: [
         { href: L('/about'), label: p.t.aboutUs },
-        { href: L('/specialists'), label: p.t.specialists },
         { href: L('/testimonials'), label: p.t.testimonials },
+        { href: L('/journal'), label: p.t.journal },
+        { href: L('/herbaura'), label: p.t.herbaura },
         { href: L('/faq'), label: p.t.faq },
       ],
     },
-    { href: L('/herbaura'), label: p.t.herbaura },
-    { href: L('/journal'), label: p.t.journal, short: p.t.short.journal },
-    { href: L('/business'), label: p.t.business, short: p.t.short.business },
+    { href: L('/specialists'), label: p.t.ourSpecialists },
+    { href: L('/the-centre'), label: p.t.centre },
     { href: L('/contact'), label: p.t.contact, short: p.t.short.contact },
   ]
 
@@ -121,10 +126,7 @@ export function Header(p: HeaderProps) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.logoUrl} alt={p.businessName} width={160} height={52} />
             ) : (
-              <>
-                <span className="wordmark-name">AURA PLUS</span>
-                <span className="wordmark-sub">HEALTH &amp; WELLNESS CENTRE</span>
-              </>
+              <Brand />
             )}
           </Link>
 
@@ -133,7 +135,7 @@ export function Header(p: HeaderProps) {
               {groups.map((g) =>
                 'items' in g ? <NavDisclosure key={g.label} group={g} pathname={pathname} /> : (
                   <li key={g.href}>
-                    <Link className="nav-link" href={g.href} aria-current={pathname.startsWith(g.href) ? 'page' : undefined} title={g.short && g.short !== g.label ? g.label : undefined}>
+                    <Link className="nav-link" href={g.href} aria-current={(g.href === L('') ? pathname === g.href : pathname.startsWith(g.href)) ? 'page' : undefined} title={g.short && g.short !== g.label ? g.label : undefined}>
                       {g.short ?? g.label}
                     </Link>
                   </li>

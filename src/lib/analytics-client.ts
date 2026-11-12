@@ -12,7 +12,8 @@ export type ConsentState = {
   at: string
 }
 
-export const CONSENT_VERSION = '2026-11-v1'
+// Bump when the cookie policy or banner changes: visitors are asked again.
+export const CONSENT_VERSION = '2026-11-09'
 export const CONSENT_KEY = 'aura-consent'
 
 export function readConsent(): ConsentState | null {

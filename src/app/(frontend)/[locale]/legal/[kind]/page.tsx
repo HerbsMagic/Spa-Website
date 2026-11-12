@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Breadcrumbs, RichText } from '@/components/blocks'
+import { CookieSettingsButton } from '@/components/Consent'
+import { COOKIE_INVENTORY, COOKIE_TABLE_LABELS } from '@/lib/cookie-inventory'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getActiveLocales, payloadClient } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
@@ -9,7 +11,7 @@ import type { Locale } from '@/lib/locales'
 import type { LegalPage } from '@/payload-types'
 
 export const revalidate = 600
-const KINDS = ['privacy', 'cookies', 'terms', 'accessibility'] as const
+const KINDS = ['privacy', 'cookies', 'terms', 'booking', 'accessibility'] as const
 
 async function load(kind: string, locale: Locale) {
   if (!(KINDS as readonly string[]).includes(kind)) return null
@@ -46,7 +48,51 @@ export default async function LegalPageView({ params }: { params: Promise<{ loca
         <div style={{ marginTop: 'var(--s-6)' }}>
           <RichText data={doc.body} />
         </div>
+        {kind === 'cookies' ? <CookieTable locale={locale} /> : null}
       </div>
     </section>
+  )
+}
+
+function CookieTable({ locale }: { locale: Locale }) {
+  const l = locale === 'ka' ? 'ka' : 'en'
+  const t = COOKIE_TABLE_LABELS[l]
+  return (
+    <div className="cookie-inventory">
+      <h2>{t.title}</h2>
+      <p>{t.intro}</p>
+      <div className="cookie-table-wrap">
+        <table className="cookie-table">
+          <thead>
+            <tr>
+              <th scope="col">{t.name}</th>
+              <th scope="col">{t.provider}</th>
+              <th scope="col">{t.purpose}</th>
+              <th scope="col">{t.category}</th>
+              <th scope="col">{t.duration}</th>
+              <th scope="col">{t.party}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COOKIE_INVENTORY.map((r) => (
+              <tr key={r.name}>
+                <th scope="row">
+                  <code>{r.name}</code>
+                  <small>{t.types[r.type]}</small>
+                </th>
+                <td>{r.provider[l]}</td>
+                <td>{r.purpose[l]}</td>
+                <td>{t.cats[r.category]}</td>
+                <td>{r.duration[l]}</td>
+                <td>{r.party === 'first' ? t.first : t.third}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="cookie-settings-link">
+        <CookieSettingsButton label={t.change} />
+      </p>
+    </div>
   )
 }

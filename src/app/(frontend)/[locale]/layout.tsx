@@ -5,10 +5,17 @@ import type { ReactNode } from 'react'
 import '../fonts.css'
 import '../styles.css'
 import '../home.css'
+import '../rituals.css'
+import '../loom.css'
+import '../journey.css'
+import '../tension.css'
+import '../treatments.css'
+import '../booking.css'
 import { ConsentProvider, CookieSettingsButton } from '@/components/Consent'
 import { FloatingWhatsapp } from '@/components/client-bits'
 import { NewsletterForm } from '@/components/forms/Forms'
 import { Header } from '@/components/Header'
+import { Brand } from '@/components/Brand'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getActiveLocales, getSiteSettings, hasDemoContent } from '@/lib/data'
 import { isIndexable, isProduction, siteUrl } from '@/lib/env'
@@ -27,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     title: { default: site.businessName || 'Aura Plus', template: `%s | ${site.businessName || 'Aura Plus'}` },
     verification: site.searchConsoleToken ? { google: site.searchConsoleToken } : undefined,
     robots: isIndexable() ? undefined : { index: false, follow: false },
-    icons: { icon: '/favicon.svg' },
+    icons: { icon: '/brand/favicon.svg' },
   }
 }
 
@@ -72,9 +79,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
             <div className="container">
               <div className="footer-grid">
                 <div>
-                  <span className="wordmark-name" style={{ color: 'var(--ivory)' }}>
-                    AURA PLUS
-                  </span>
+                  <Link href={L('')} className="wordmark" aria-label={site.businessName || 'Aura Plus'}><Brand inverse /></Link>
                   <p style={{ marginTop: 'var(--s-4)', color: 'var(--text-2)', maxWidth: '36ch' }}>{t.newsletter.text}</p>
                   <h2 className="visually-hidden">{t.newsletter.title}</h2>
                   <NewsletterForm t={t.newsletter} forms={t.forms} common={t.common} locale={locale} />
@@ -83,8 +88,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
                   <h2>{t.footer.explore}</h2>
                   <ul>
                     <li><Link href={L('/procedures')}>{t.nav.procedures}</Link></li>
-                    <li><Link href={L('/programs')}>{t.nav.programs}</Link></li>
-                    <li><Link href={L('/specialists')}>{t.nav.specialists}</Link></li>
+                    <li><Link href={L('/the-centre')}>{t.nav.centre}</Link></li>
+                    <li><Link href={L('/specialists')}>{t.nav.ourSpecialists}</Link></li>
                     <li><Link href={L('/gift-cards')}>{t.nav.giftCards}</Link></li>
                     <li><Link href={L('/herbaura')}>{t.nav.herbaura}</Link></li>
                     <li><Link href={L('/business')}>{t.nav.business}</Link></li>
@@ -106,6 +111,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
                   <ul>
                     <li><Link href={L('/legal/privacy')}>{t.footer.privacy}</Link></li>
                     <li><Link href={L('/legal/cookies')}>{t.footer.cookies}</Link></li>
+                    <li><Link href={L('/legal/booking')}>{t.footer.bookingPolicy}</Link></li>
                     <li><Link href={L('/legal/terms')}>{t.footer.terms}</Link></li>
                     <li><Link href={L('/legal/accessibility')}>{t.footer.accessibility}</Link></li>
                     <li><Link href={L('/privacy-request')}>{t.footer.dataRequest}</Link></li>

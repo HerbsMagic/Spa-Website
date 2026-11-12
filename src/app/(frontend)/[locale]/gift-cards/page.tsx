@@ -4,10 +4,11 @@ import { AuraStatic } from '@/components/Aura'
 import { Breadcrumbs, FaqList } from '@/components/blocks'
 import { GiftCardForm } from '@/components/forms/GiftCardForm'
 import { getDictionary } from '@/i18n/dictionaries'
-import { getActiveLocales, getGiftCardPublic, listPublic } from '@/lib/data'
+import Image from 'next/image'
+import { getActiveLocales, getCheckoutPublic, getGiftCardPublic, listPublic } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
+import { localMediaUrl } from '@/lib/media-url'
 import { buildMetadata, samePath } from '@/lib/seo'
-import { paymentAdapter } from '@/server/payments'
 import type { Locale } from '@/lib/locales'
 
 export const dynamic = 'force-dynamic'
@@ -21,9 +22,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
 export default async function GiftCardsPage({ params }: { params: Promise<{ locale: Locale }> }) {
   const { locale } = await params
   const t = getDictionary(locale)
-  const [gift, faqs] = await Promise.all([getGiftCardPublic(locale), listPublic('faqs', { locale, where: { topic: { equals: 'gift-cards' } }, limit: 10 })])
-  const canCheckout = gift.checkoutEnabled && Boolean(paymentAdapter()) && gift.denominations.length > 0
-  const design = gift.cardDesign as { url?: string } | null
+  const [gift, faqs, checkout] = await Promise.all([getGiftCardPublic(locale), listPublic('faqs', { locale, where: { topic: { equals: 'gift-cards' } }, limit: 10 }), getCheckoutPublic()])
+  const canCheckout = checkout.ready && gift.denominations.length > 0
+  const designs = [gift.cardDesign, gift.seasonalDesign].filter(Boolean) as { url?: string; alt?: string; width?: number; height?: number }[]
   return (
     <>
       <section className="detail-hero">
@@ -36,10 +37,24 @@ export default async function GiftCardsPage({ params }: { params: Promise<{ loca
           </p>
         </div>
       </section>
+      {designs.length ? (
+        <section className="section-tight" style={{ paddingTop: 0 }}>
+          <div className="container gift-designs">
+            {designs.map((d, i) =>
+              d.url ? (
+                <figure key={i} className="gift-design">
+                  <Image src={localMediaUrl(d.url)!} alt={d.alt || t.gift.preview} width={d.width || 1400} height={d.height || 933} sizes="(min-width: 900px) 46vw, 100vw" priority={i === 0} />
+                </figure>
+              ) : null,
+            )}
+            <p className="gift-designs-note">{t.gift.validity.replace('{n}', String(gift.validityMonths))}</p>
+          </div>
+        </section>
+      ) : null}
       <section className="section-tight" style={{ paddingTop: 0 }}>
         <div className="container">
           {canCheckout ? (
-            <GiftCardForm t={t.gift} forms={t.forms} common={t.common} locale={locale} denominations={gift.denominations} methods={gift.methods} surcharge={gift.surcharge} cardDesignUrl={design?.url ?? null} />
+            <GiftCardForm t={t.gift} forms={t.forms} common={t.common} checkout={t.checkout} locale={locale} denominations={gift.denominations} methods={checkout.methods} amexFeeBp={checkout.amexFeeBp} policyHref={`/${locale}/legal/booking`} />
           ) : (
             <div className="panel" style={{ maxWidth: 680 }}>
               <p>{t.gift.unavailable}</p>

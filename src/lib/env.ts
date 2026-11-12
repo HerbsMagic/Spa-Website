@@ -44,3 +44,4 @@ export function env(): Env {
 export const isProduction = () => env().APP_ENV === 'production'
 export const isIndexable = () => env().APP_ENV === 'production'
 export const siteUrl = () => env().NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
+

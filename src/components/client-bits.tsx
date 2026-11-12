@@ -191,3 +191,24 @@ export function TrackView({ event, params, once }: { event: string; params: Reco
   }, [event, params, once])
   return null
 }
+
+export function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
+  const [ok, setOk] = useState(false)
+  return (
+    <button
+      type="button"
+      className="copy-btn"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value)
+          setOk(true)
+          setTimeout(() => setOk(false), 1600)
+        } catch {
+          /* clipboard unavailable: value stays visible to copy by hand */
+        }
+      }}
+    >
+      {ok ? done : label}
+    </button>
+  )
+}

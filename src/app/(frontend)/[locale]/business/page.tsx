@@ -8,6 +8,7 @@ import { getActiveLocales, getGlobal } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
 import { buildMetadata, samePath } from '@/lib/seo'
 import type { Locale } from '@/lib/locales'
+import { Media } from '@/components/Media'
 
 export const revalidate = 600
 
@@ -31,21 +32,24 @@ export default async function BusinessPage({ params }: { params: Promise<{ local
     <>
       <section className="detail-hero on-dark" style={{ position: 'relative', overflow: 'hidden', paddingBlock: 'var(--s-9)' }}>
         <Aura className="band-aura" rings={8} strokeOpacity={0.5} />
-        <div className="container" style={{ position: 'relative' }}>
-          <Breadcrumbs base={siteUrl()} label={t.common.breadcrumb} items={[{ name: t.nav.home, href: `/${locale}` }, { name: t.nav.business }]} />
-          {/* Section name is fixed by the brief: "Aura for Business Customers" */}
-          <h1 style={{ maxWidth: '14ch' }}>{t.nav.business}</h1>
-          {page.intro ? (
-            <p className="lede" style={{ marginTop: 'var(--s-5)' }}>
-              {page.intro}
-            </p>
-          ) : null}
-          <div className="hero-ctas">
-            <a className="btn btn-gold" href="#proposal-form">
-              {t.corporate.cta}
-              <IconArrow />
-            </a>
+        <div className="container split" style={{ position: 'relative' }}>
+          <div>
+            <Breadcrumbs base={siteUrl()} label={t.common.breadcrumb} items={[{ name: t.nav.home, href: `/${locale}` }, { name: t.nav.business }]} />
+            {/* Section name is fixed by the brief: "Aura for Business Customers" */}
+            <h1 style={{ maxWidth: '14ch' }}>{t.nav.business}</h1>
+            {page.intro ? (
+              <p className="lede" style={{ marginTop: 'var(--s-5)' }}>
+                {page.intro}
+              </p>
+            ) : null}
+            <div className="hero-ctas">
+              <a className="btn btn-gold" href="#proposal-form">
+                {t.corporate.cta}
+                <IconArrow />
+              </a>
+            </div>
           </div>
+          <div className="media-arch"><Media fallbackSrc="/images/business-wellness.webp" priority sizes="(min-width: 900px) 45vw, 100vw" /></div>
         </div>
       </section>
       <section className="section">

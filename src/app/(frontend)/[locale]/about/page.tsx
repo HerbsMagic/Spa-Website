@@ -45,7 +45,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
             <RichText data={page.approach} />
           </div>
           <div className="media-arch">
-            <Media media={page.image as MediaDoc} sizes="(min-width: 900px) 45vw, 100vw" fallback="linen" />
+            <Media media={page.image as MediaDoc} sizes="(min-width: 900px) 45vw, 100vw" fallbackSrc="/images/about-studio.webp" />
           </div>
         </div>
       </section>

@@ -1,0 +1,391 @@
+/* ==========================================================================
+   Signature rituals — product-showcase carousel for procedures
+   ========================================================================== */
+.rituals {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(4rem, 3rem + 5vw, 7.5rem);
+  background: var(--r-bg);
+  transition: background-color 0.9s var(--ease-out);
+}
+.rituals-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  color: var(--r-glow);
+  background:
+    radial-gradient(42% 55% at 66% 52%, currentColor, transparent 70%),
+    radial-gradient(30% 40% at 12% 90%, rgb(201 160 99 / 0.25), transparent 70%);
+  opacity: 0.55;
+  transition: color 0.9s var(--ease-out);
+}
+.rituals-bg::after {
+  /* faint grain so the colour fields feel like a printed surface */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 3px 3px;
+  mix-blend-mode: overlay;
+}
+.rituals-word {
+  position: absolute;
+  z-index: -1;
+  left: 66%;
+  top: 46%;
+  translate: -50% -50%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(6rem, 3rem + 16vw, 19rem);
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(244 239 230 / 0.24);
+  text-shadow: 0 0 60px rgb(244 239 230 / 0.08);
+  pointer-events: none;
+  user-select: none;
+}
+.rituals-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr);
+  grid-template-areas:
+    'copy stage'
+    'nav nav'
+    'hint hint';
+  align-items: center;
+  gap: var(--s-5) var(--s-6);
+}
+.rituals-copy {
+  grid-area: copy;
+  position: relative;
+  z-index: 20;
+}
+.rituals-kicker,
+.rituals-cat {
+  margin: 0;
+  font-size: var(--step--1);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.rituals-copy h2 {
+  margin: var(--s-3) 0 var(--s-6);
+  font-size: var(--step-3);
+  color: var(--ink-on-dark-2);
+  font-weight: 400;
+}
+.rituals-detail h3 {
+  margin: var(--s-2) 0 var(--s-4);
+  font-size: var(--step-5);
+  line-height: 0.98;
+  color: var(--ivory);
+}
+.rituals-summary {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--ink-on-dark-2);
+}
+.rituals-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+
+/* stage */
+.rituals-stage {
+  grid-area: stage;
+  position: relative;
+  height: clamp(380px, 30rem + 6vw, 560px);
+  display: grid;
+  place-items: center;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+  user-select: none;
+}
+.rituals-stage:active {
+  cursor: grabbing;
+}
+.rituals-stage:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 6px;
+  border-radius: var(--r-lg);
+}
+.rituals-pedestal {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  width: min(420px, 80%);
+  aspect-ratio: 4 / 1;
+  translate: -50% 0;
+}
+.rituals-pedestal span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(201 160 99 / 0.55);
+  animation: rituals-ring 4.2s var(--ease-out) infinite;
+}
+.rituals-pedestal span:nth-child(2) {
+  animation-delay: 1.4s;
+}
+.rituals-pedestal span:nth-child(3) {
+  animation-delay: 2.8s;
+}
+.rituals-pedestal::before {
+  content: '';
+  position: absolute;
+  inset: 18% 14%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent);
+  filter: blur(4px);
+}
+@keyframes rituals-ring {
+  from {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+.ritual-card {
+  position: absolute;
+  width: clamp(190px, 12rem + 6vw, 300px);
+  aspect-ratio: 3 / 4.2;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  perspective: 900px;
+}
+.ritual-card.is-active {
+  cursor: inherit;
+}
+.ritual-arch {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 999px 999px var(--r-lg) var(--r-lg);
+  box-shadow: 0 40px 60px -30px rgb(0 0 0 / 0.7), inset 0 0 0 1px rgb(244 239 230 / 0.18);
+  transform-style: preserve-3d;
+}
+.ritual-card.is-active .ritual-arch {
+  animation: rituals-float 6s ease-in-out infinite alternate;
+  box-shadow: 0 50px 80px -30px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(201 160 99 / 0.6), 0 0 60px -10px var(--r-glow);
+}
+.ritual-arch img {
+  object-fit: cover;
+  pointer-events: none;
+}
+.ritual-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.16) 45%, transparent 60%);
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  transition: background-position 1.2s var(--ease-out);
+}
+.ritual-card.is-active .ritual-sheen {
+  background-position: -20% 0;
+}
+.ritual-card:not(.is-active) .ritual-arch {
+  filter: saturate(0.7) brightness(0.8);
+}
+@media (hover: hover) {
+  .ritual-card:not(.is-active):hover .ritual-arch {
+    filter: none;
+  }
+}
+@keyframes rituals-float {
+  from {
+    translate: 0 -6px;
+  }
+  to {
+    translate: 0 8px;
+  }
+}
+
+/* callouts */
+.rituals-callouts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+.rituals-callout {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: rgb(10 20 18 / 0.5);
+  border: 1px solid rgb(244 239 230 / 0.16);
+  backdrop-filter: blur(10px);
+  min-width: 140px;
+}
+.rituals-callout::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(201 160 99 / 0.8), transparent);
+}
+.rituals-callout.is-duration {
+  left: 2%;
+  top: 16%;
+}
+.rituals-callout.is-price {
+  right: 0;
+  top: 34%;
+}
+.rituals-callout.is-feel {
+  left: 6%;
+  bottom: 18%;
+}
+.rituals-callout.is-duration::before,
+.rituals-callout.is-feel::before {
+  left: 100%;
+}
+.rituals-callout.is-price::before {
+  right: 100%;
+  transform: scaleX(-1);
+}
+.rituals-callout-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.rituals-callout-value {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  color: var(--ivory);
+}
+
+/* nav */
+.rituals-nav {
+  grid-area: nav;
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  position: relative;
+  z-index: 20;
+}
+.rituals-arrow {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ivory);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease, transform var(--t-fast) var(--ease-out);
+}
+.rituals-arrow:active {
+  transform: scale(0.94);
+}
+@media (hover: hover) {
+  .rituals-arrow:hover {
+    background: rgb(244 239 230 / 0.1);
+  }
+}
+.rituals-progress {
+  flex: 1;
+  max-width: 320px;
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.rituals-progress span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left;
+  transition: transform 0.6s var(--ease-out);
+}
+.rituals-count {
+  margin: 0;
+  font-size: var(--step--1);
+  letter-spacing: 0.1em;
+  color: var(--ink-on-dark-2);
+}
+.rituals-all {
+  margin-left: auto;
+  color: var(--ivory);
+  font-size: var(--step--1);
+}
+.rituals-hint {
+  grid-area: hint;
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-on-dark-2);
+  opacity: 0.7;
+}
+
+@media (max-width: 900px) {
+  .rituals-inner {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'copy' 'stage' 'nav' 'hint';
+  }
+  .rituals-stage {
+    height: 420px;
+  }
+  .rituals-detail h3 {
+    font-size: var(--step-4);
+  }
+  .rituals-word {
+    top: 62%;
+    translate: -50% -50%;
+  }
+}
+@media (max-width: 760px) {
+  .ritual-card {
+    width: 200px;
+  }
+  .rituals-callout {
+    min-width: 0;
+    padding: 7px 10px;
+  }
+  .rituals-callout::before {
+    display: none;
+  }
+  .rituals-callout.is-duration {
+    left: 0;
+    top: 4%;
+  }
+  .rituals-callout.is-price {
+    right: 0;
+    top: auto;
+    bottom: 22%;
+  }
+  .rituals-callout.is-feel {
+    left: 0;
+    bottom: 4%;
+  }
+  .rituals-all {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rituals *,
+  .rituals {
+    animation: none !important;
+    transition: none !important;
+  }
+}

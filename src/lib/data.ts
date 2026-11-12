@@ -130,7 +130,24 @@ export async function getGiftCardPublic(locale: Locale) {
       ? { basisPoints: settings.surcharge.basisPoints ?? 0, label: settings.surcharge.label ?? null }
       : null,
     termsVersion: settings.termsVersion ?? 'draft-1',
+    seasonalDesign: settings.seasonalDesign && typeof settings.seasonalDesign === 'object' ? settings.seasonalDesign : null,
+    validityMonths: settings.validityMonths ?? 3,
     denominations: denoms.docs.map((d) => ({ id: d.id as number, amountMinor: d.amountMinor, label: d.label })),
+  }
+}
+
+export type CheckoutMethod = { id: string; usable: boolean }
+export type CheckoutPublic = { ready: boolean; methods: CheckoutMethod[]; amexFeeBp: number }
+
+/** Payment methods in the client's order (bank, Visa, Mastercard, AMEX, PayPal greyed out) + whether checkout can run. */
+export async function getCheckoutPublic(): Promise<CheckoutPublic> {
+  const payload = await payloadClient()
+  const { checkoutReadiness, CHECKOUT_METHODS } = await import('@/server/orders')
+  const r = await checkoutReadiness(payload)
+  return {
+    ready: r.ready,
+    methods: CHECKOUT_METHODS.map((id) => ({ id, usable: r.methods.includes(id) })),
+    amexFeeBp: r.settings.amexFee?.enabled ? (r.settings.amexFee.basisPoints ?? 0) : 0,
   }
 }
 

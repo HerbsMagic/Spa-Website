@@ -8,6 +8,7 @@ import { getActiveLocales, listPublic, payloadClient } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
 import { buildMetadata, samePath } from '@/lib/seo'
 import type { Locale } from '@/lib/locales'
+import type { Media as MediaDoc } from '@/payload-types'
 
 export const revalidate = 600
 
@@ -34,6 +35,8 @@ export default async function ProceduresPage({ params }: { params: Promise<{ loc
     categoryTitle: typeof p.category === 'object' && p.category ? p.category.title : null,
     options: (p.options ?? []).map((o) => ({ minutes: o.minutes, priceMinor: o.priceMinor, label: o.label })),
     priceOnRequest: Boolean(p.priceOnRequest),
+    image: typeof p.heroImage === 'object' ? p.heroImage as MediaDoc : null,
+    experience: (p.experience ?? []) as string[],
   }))
   const usedCats = new Set(items.map((i) => i.categorySlug))
   const categories = cats.docs.filter((c) => usedCats.has(c.slug)).map((c) => ({ slug: c.slug, title: c.title }))

@@ -18,6 +18,8 @@
   --linen: #f2ece1;
   --sand: #e7ddcc;
   --gold-ink: #7d5e2b; /* gold for text on ivory: 5.3:1 */
+  --copper: #c4876c; /* logo monogram */
+  --copper-ink: #94573d; /* copper for small text on ivory: 5.2:1 */
   --gold-soft: #e9d9b9;
   --ink-2: #44535f; /* secondary text on ivory: 7.6:1 */
   --ink-on-dark: #f4efe6;
@@ -533,6 +535,35 @@ html {
   height: 52px;
   width: auto;
 }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--copper);
+}
+.brand .wordmark-sub {
+  color: var(--copper-ink);
+}
+.brand-symbol {
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.brand-type {
+  display: flex;
+  flex-direction: column;
+}
+.brand .wordmark-sub {
+  font-size: 0.46rem;
+  letter-spacing: 0.16em;
+}
+.brand-inverse,
+.brand-inverse .wordmark-sub {
+  color: var(--gold);
+}
+.brand-inverse .wordmark-name {
+  color: var(--ivory);
+}
 .main-nav {
   display: none;
 }
@@ -1008,6 +1039,34 @@ html {
 }
 .proc-row h3 {
   font-size: var(--step-2);
+}
+.proc-identity {
+  display: flex;
+  align-items: start;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.proc-identity > div:last-child { min-width: 0; }
+.proc-thumbnail {
+  flex: 0 0 76px;
+  height: 100px;
+  overflow: hidden;
+  border-radius: 48px 48px var(--r-sm) var(--r-sm);
+}
+@media (min-width: 820px) {
+  .proc-thumbnail { flex-basis: 104px; height: 136px; }
+}
+.gift-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gift-art img { object-fit: cover; }
+.gift-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(6 31 23 / 0.5), transparent);
 }
 .proc-row h3 a {
   text-decoration: none;

@@ -3,14 +3,15 @@ import { contentEditors, hasRole, nobody, operationsReaders, operationsTeam } fr
 import { sortOrderField } from '@/fields/common'
 import { revalidateAfterChange } from '@/hooks/revalidate'
 import { audit } from '@/lib/audit'
-import { siteUrl } from '@/lib/env'
-import { queueEmail } from '@/server/email/outbox'
-import { orderConfirmedCustomerEmail } from '@/server/email/templates'
+import { runOrderAction } from '@/server/order-actions'
 import {
   canTransitionFulfilment,
   canTransitionPayment,
   FULFILMENT_LABEL,
   FULFILMENT_STATUSES,
+  ORDER_ACTIONS,
+  ORDER_LABEL,
+  ORDER_STATUSES,
   PAYMENT_LABEL,
   PAYMENT_STATUSES,
   type FulfilmentStatus,
@@ -42,16 +43,37 @@ export const GiftDenominations: CollectionConfig = {
 
 const paymentOptions = PAYMENT_STATUSES.map((value) => ({ value, label: PAYMENT_LABEL[value] }))
 const fulfilmentOptions = FULFILMENT_STATUSES.map((value) => ({ value, label: FULFILMENT_LABEL[value] }))
+const orderOptions = ORDER_STATUSES.map((value) => ({ value, label: ORDER_LABEL[value] }))
 
 export const Orders: CollectionConfig = {
   slug: 'orders',
-  labels: { singular: 'Gift card order', plural: 'Gift card orders' },
+  labels: { singular: 'Order', plural: 'Orders' },
   admin: {
     useAsTitle: 'reference',
     group: 'Operations',
-    defaultColumns: ['reference', 'purchaserName', 'totalMinor', 'paymentStatus', 'fulfilmentStatus', 'createdAt'],
-    listSearchableFields: ['reference', 'invoiceNumber', 'purchaserName', 'purchaserEmail'],
+    defaultColumns: ['reference', 'kind', 'customerType', 'purchaserName', 'totalMinor', 'paymentMethod', 'paymentStatus', 'orderStatus', 'createdAt'],
+    listSearchableFields: ['reference', 'invoiceNumber', 'purchaserName', 'purchaserEmail', 'companyName'],
   },
+  endpoints: [
+    {
+      // Staff decisions: verify bank transfer, confirm, clarify, reject, complete, cancel.
+      path: '/:id/action',
+      method: 'post',
+      handler: async (req) => {
+        if (!req.user) return Response.json({ error: 'Sign in first.' }, { status: 401 })
+        if (!hasRole(req.user as never, 'owner', 'operations')) return Response.json({ error: 'Only owners and operations staff can do this.' }, { status: 403 })
+        const id = Number(req.routeParams?.id)
+        const body = ((await req.json?.().catch(() => ({}))) ?? {}) as { action?: string; reason?: string; evidence?: string }
+        if (!Number.isInteger(id) || !ORDER_ACTIONS.includes(body.action as never)) return Response.json({ error: 'Unknown action.' }, { status: 400 })
+        try {
+          const doc = await runOrderAction(req.payload, { id, action: body.action as never, reason: body.reason, evidence: body.evidence, user: req.user as never })
+          return Response.json({ ok: true, paymentStatus: doc.paymentStatus, orderStatus: doc.orderStatus })
+        } catch (err) {
+          return Response.json({ error: (err as Error).message }, { status: 400 })
+        }
+      },
+    },
+  ],
   access: {
     // Orders are only created by the checkout server action (overrideAccess).
     create: nobody,
@@ -92,11 +114,6 @@ export const Orders: CollectionConfig = {
         if (toF !== fromF) {
           const check = canTransitionFulfilment(fromF, toF, toP)
           if (!check.ok) throw new APIError(check.reason, 400)
-          if (toF === 'awaiting_preparation') {
-            // Manual business confirmation step (owner decision).
-            data.confirmedAt = new Date().toISOString()
-            data.confirmedBy = (req.user as { email?: string }).email ?? String(req.user.id)
-          }
           if (toF === 'completed') data.completedAt = new Date().toISOString()
         }
         return data
@@ -108,17 +125,6 @@ export const Orders: CollectionConfig = {
         const changes: Record<string, [unknown, unknown]> = {}
         for (const f of ['paymentStatus', 'fulfilmentStatus', 'staffNotes']) {
           if (previousDoc?.[f] !== doc[f]) changes[f] = [previousDoc?.[f], doc[f]]
-        }
-        if (previousDoc?.fulfilmentStatus === 'new' && doc.fulfilmentStatus === 'awaiting_preparation') {
-          const mail = orderConfirmedCustomerEmail({
-            reference: doc.reference,
-            purchaserName: doc.purchaserName,
-            locale: (doc.locale as 'ka') || 'ka',
-            orderUrl: `${siteUrl()}/${doc.locale || 'ka'}/gift-cards`,
-            isTest: Boolean(doc.isTest),
-          })
-          await queueEmail(req.payload, { template: 'order-confirmed', to: doc.purchaserEmail, ...mail, locale: doc.locale ?? 'ka', orderId: doc.id, dedupeKey: `confirmed:${doc.id}` }, req)
-          await audit(req.payload, { action: 'order.confirmed', entity: 'orders', entityId: doc.id, actor: { id: req.user.id, email: (req.user as { email?: string }).email } }, req)
         }
         if (Object.keys(changes).length) {
           await audit(
@@ -151,16 +157,106 @@ export const Orders: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'paymentStatus', type: 'select', required: true, defaultValue: 'pending_payment', options: paymentOptions, index: true },
         {
-          name: 'fulfilmentStatus',
+          name: 'paymentStatus',
           type: 'select',
           required: true,
-          defaultValue: 'new',
-          options: fulfilmentOptions,
+          defaultValue: 'pending_payment',
+          options: paymentOptions,
           index: true,
-          admin: { description: 'To confirm a paid order, change this to "Awaiting Gift Card Preparation" and save. The customer is then emailed the confirmation.' },
+          admin: { description: 'Use "Order actions" to verify a bank transfer. Owners may override here with a reason.' },
         },
+        { name: 'orderStatus', type: 'select', required: true, defaultValue: 'submitted', options: orderOptions, index: true, admin: { readOnly: true } },
+        { name: 'fulfilmentStatus', type: 'select', required: true, defaultValue: 'new', options: fulfilmentOptions, index: true, admin: { readOnly: true } },
+      ],
+    },
+    {
+      name: 'orderActions',
+      type: 'ui',
+      admin: { components: { Field: '/components/admin/OrderActions#OrderActions' } },
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'kind',
+          type: 'select',
+          required: true,
+          defaultValue: 'gift_card',
+          index: true,
+          options: [
+            { label: 'Gift card', value: 'gift_card' },
+            { label: 'Consultation / treatment booking', value: 'service' },
+          ],
+          admin: { readOnly: true },
+        },
+        {
+          name: 'customerType',
+          type: 'select',
+          required: true,
+          defaultValue: 'individual',
+          options: [
+            { label: 'Individual', value: 'individual' },
+            { label: 'Company', value: 'company' },
+          ],
+          admin: { readOnly: true },
+        },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Appointment',
+      admin: { condition: (d) => d?.kind === 'service' },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            { name: 'procedure', type: 'relationship', relationTo: 'procedures', admin: { readOnly: true } },
+            { name: 'specialist', type: 'relationship', relationTo: 'specialists', index: true, admin: { readOnly: true, description: 'Empty = no preference' } },
+          ],
+        },
+        {
+          type: 'row',
+          fields: [
+            { name: 'appointmentStart', type: 'date', index: true, admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+            { name: 'appointmentEnd', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+            { name: 'appointmentMinutes', type: 'number', admin: { readOnly: true } },
+          ],
+        },
+        { name: 'customerNotes', type: 'textarea', admin: { readOnly: true } },
+      ],
+    },
+    {
+      name: 'lines',
+      label: 'Items (max 5, as invoiced)',
+      type: 'array',
+      maxRows: 5,
+      admin: { readOnly: true },
+      fields: [
+        { name: 'description', type: 'text', required: true },
+        { name: 'quantity', type: 'number', required: true, min: 1 },
+        { name: 'unitMinor', label: 'Unit price (tetri)', type: 'number', required: true, min: 0 },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Company billing',
+      admin: { condition: (d) => d?.customerType === 'company' },
+      fields: [
+        { name: 'companyName', label: 'Registered legal name', type: 'text', admin: { readOnly: true } },
+        { name: 'companyId', label: 'Identification / tax number', type: 'text', admin: { readOnly: true } },
+        { name: 'companyAddress', label: 'Registered address', type: 'textarea', admin: { readOnly: true } },
+        { name: 'companyContact', label: 'Representative / contact person', type: 'text', admin: { readOnly: true } },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Staff decisions',
+      fields: [
+        { name: 'bankVerifiedAt', type: 'date', admin: { readOnly: true } },
+        { name: 'bankVerifiedBy', type: 'text', admin: { readOnly: true } },
+        { name: 'bankTransactionRef', label: 'Bank transaction reference', type: 'text', admin: { readOnly: true } },
+        { name: 'decisionReason', label: 'Last reason / message to customer', type: 'textarea', admin: { readOnly: true } },
       ],
     },
     {
@@ -174,9 +270,10 @@ export const Orders: CollectionConfig = {
       type: 'collapsible',
       label: 'Purchaser & recipient',
       fields: [
-        { name: 'purpose', type: 'select', required: true, options: ['self', 'gift'], admin: { readOnly: true } },
+        { name: 'purpose', type: 'select', required: true, defaultValue: 'self', options: ['self', 'gift'], admin: { readOnly: true } },
         { name: 'purchaserName', type: 'text', required: true, admin: { readOnly: true } },
         { name: 'purchaserEmail', type: 'email', required: true, index: true, admin: { readOnly: true } },
+        { name: 'purchaserPhone', type: 'text', admin: { readOnly: true } },
         { name: 'recipientName', type: 'text', admin: { readOnly: true } },
         { name: 'recipientEmail', type: 'email', admin: { readOnly: true } },
         { name: 'personalMessage', type: 'textarea', admin: { readOnly: true } },

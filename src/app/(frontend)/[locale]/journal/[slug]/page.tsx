@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { Breadcrumbs, JsonLd, RichText } from '@/components/blocks'
 import { BookmarkButton, ReadingProgress } from '@/components/client-bits'
 import { Media } from '@/components/Media'
+import { articleArtwork } from '@/lib/artwork'
 import { getDictionary } from '@/i18n/dictionaries'
 import { alternateSlugs, findBySlug, previewMode } from '@/lib/data'
 import { siteUrl } from '@/lib/env'
@@ -79,13 +80,11 @@ export default async function ArticlePage({ params, searchParams }: P) {
           <BookmarkButton id={`a-${a.id}`} title={a.title} href={`/${locale}/journal/${a.slug}`} saveLabel={t.journal.save} savedLabel={t.journal.saved} />
         </div>
       </header>
-      {a.heroImage ? (
-        <div className="container" style={{ marginBottom: 'var(--s-7)' }}>
-          <div style={{ position: 'relative', aspectRatio: '16 / 8', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-            <Media media={a.heroImage as MediaDoc} priority sizes="(min-width: 1260px) 1260px, 100vw" />
-          </div>
+      <div className="container" style={{ marginBottom: 'var(--s-7)' }}>
+        <div style={{ position: 'relative', aspectRatio: '16 / 8', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
+          <Media media={a.heroImage as MediaDoc} priority sizes="(min-width: 1260px) 1260px, 100vw" fallbackSrc={articleArtwork(a.slug)} />
         </div>
-      ) : null}
+      </div>
       <div className="container-narrow" style={{ paddingBottom: 'var(--s-9)' }}>
         <RichText data={a.body} />
         {a.references?.length ? (

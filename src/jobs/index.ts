@@ -3,7 +3,7 @@ import { siteUrl } from '@/lib/env'
 import { renderInvoicePdf, type InvoiceSnapshot } from '@/server/invoice/pdf'
 import { existsPrivate, getPrivate, putPrivate } from '@/server/storage'
 import { queueEmail, recipientsFor } from '@/server/email/outbox'
-import { alertEmail, orderBusinessEmail, orderCustomerEmail } from '@/server/email/templates'
+import { alertEmail } from '@/server/email/templates'
 import { applyProviderState, recordProviderEvent } from '@/server/orders'
 import { paymentAdapter } from '@/server/payments'
 
@@ -34,46 +34,7 @@ const issueInvoice: TaskConfig<'issueInvoice'> = {
       await payload.update({ collection: 'invoices', id: invoice.id, overrideAccess: true, data: { filePath: rel, sha256 } })
     }
 
-    const settings = await payload.findGlobal({ slug: 'notification-settings', overrideAccess: true, locale: (order.locale as 'ka') || 'ka' })
-    const base = {
-      reference: order.reference,
-      invoiceNumber: invoice.number,
-      createdAt: order.createdAt,
-      purpose: order.purpose as 'self' | 'gift',
-      purchaserName: order.purchaserName,
-      purchaserEmail: order.purchaserEmail,
-      recipientName: order.recipientName,
-      recipientEmail: order.recipientEmail,
-      personalMessage: order.personalMessage,
-      valueMinor: order.valueMinor,
-      surchargeMinor: order.surchargeMinor,
-      totalMinor: order.totalMinor,
-      currency: 'GEL' as const,
-      paymentStatus: order.paymentStatus,
-      locale: ((order.locale as 'ka' | 'en') || 'ka'),
-      orderUrl: `${siteUrl()}/${order.locale || 'ka'}/gift-cards`,
-      isTest: Boolean(order.isTest),
-      extraIntro: settings.templates?.orderIntro ?? null,
-    }
-    const biz = orderBusinessEmail(base)
-    await queueEmail(payload, {
-      template: 'order-business',
-      to: await recipientsFor(payload, 'orderRecipients'),
-      ...biz,
-      orderId: order.id,
-      attachInvoiceId: invoice.id,
-      dedupeKey: `order-biz:${order.id}`,
-    })
-    const cust = orderCustomerEmail(base)
-    await queueEmail(payload, {
-      template: 'order-customer',
-      to: order.purchaserEmail,
-      ...cust,
-      locale: base.locale,
-      orderId: order.id,
-      attachInvoiceId: invoice.id,
-      dedupeKey: `order-cust:${order.id}`,
-    })
+    // Customer and staff emails are queued by the order flow (server/orders.ts) with this invoice attached.
     return { output: {} }
   },
 }

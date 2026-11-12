@@ -31,8 +31,16 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgb(10 30 26 / 0.72) 0%, rgb(10 30 26 / 0.25) 55%, transparent 100%),
+    linear-gradient(90deg, rgb(10 30 26 / 0.88) 0%, rgb(10 30 26 / 0.65) 55%, rgb(10 30 26 / 0.3) 100%),
     linear-gradient(0deg, rgb(10 30 26 / 0.55), transparent 35%);
+}
+.hero-photograph {
+  object-fit: cover;
+  object-position: 62% center;
+}
+.hero-x-bg .aura-shader {
+  opacity: 0.18;
+  mix-blend-mode: screen;
 }
 .hero-x-grid {
   display: grid;

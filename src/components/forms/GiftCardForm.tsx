@@ -1,14 +1,15 @@
 'use client'
 
-import Link from 'next/link'
+import Image from 'next/image'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useActionState, useEffect, useMemo, useState } from 'react'
 import { submitGiftOrder, type FormState } from '@/app/(frontend)/actions'
 import type { Dictionary } from '@/i18n/dictionaries'
 import { formatMoney, surchargeMinor } from '@/lib/money'
 import { track } from '@/lib/analytics-client'
+import type { CheckoutMethod } from '@/lib/data'
+import { CheckoutFields, checkoutError } from './CheckoutFields'
 import { Field, Honeypot, Submit } from './Forms'
-import { AuraStatic } from '../Aura'
 
 type Props = {
   t: Dictionary['gift']
@@ -16,9 +17,11 @@ type Props = {
   common: Dictionary['common']
   locale: string
   denominations: { id: number; amountMinor: number; label: string }[]
-  methods: string[]
-  surcharge: { basisPoints: number; label: string | null } | null
+  checkout: Dictionary['checkout']
+  methods: CheckoutMethod[]
+  amexFeeBp: number
   cardDesignUrl?: string | null
+  policyHref: string
 }
 
 const initial: FormState = { status: 'idle' }
@@ -29,13 +32,13 @@ export function GiftCardForm(p: Props) {
   const [denomId, setDenomId] = useState<number | null>(p.denominations[0]?.id ?? null)
   const [purpose, setPurpose] = useState<'self' | 'gift'>('gift')
   const [recipient, setRecipient] = useState('')
-  const [method, setMethod] = useState(p.methods[0] ?? 'card')
+  const [method, setMethod] = useState(p.methods.find((m) => m.usable)?.id ?? '')
   // One idempotency key per form instance: retries and double clicks reuse it.
   const [idem] = useState(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : ''))
   const e = state.errors ?? {}
 
   const denom = p.denominations.find((d) => d.id === denomId) ?? null
-  const fee = denom && p.surcharge ? surchargeMinor(denom.amountMinor, p.surcharge.basisPoints) : 0
+  const fee = denom && method === 'amex' && p.amexFeeBp ? surchargeMinor(denom.amountMinor, p.amexFeeBp) : 0
   const total = denom ? denom.amountMinor + fee : 0
   const fmt = (m: number) => formatMoney(m, 'GEL', p.locale)
 
@@ -43,13 +46,7 @@ export function GiftCardForm(p: Props) {
     if (denom) track('view_item', { item_id: `gift-${denom.amountMinor}`, value: denom.amountMinor / 100, currency: 'GEL' }, `gift-view-${denom.id}`)
   }, [denom])
 
-  const errMsg = useMemo(() => {
-    if (state.status !== 'error') return null
-    if (state.message === 'unavailable') return p.t.unavailable
-    if (state.message === 'denomination') return p.t.errors.denomination
-    if (state.message === 'rate') return p.t.errors.rate
-    return p.t.errors.generic
-  }, [state, p.t])
+  const errMsg = useMemo(() => (state.status !== 'error' ? null : state.message ? checkoutError(state.message, p.checkout, p.t) : null), [state, p.t, p.checkout])
 
   return (
     <div className="gift-layout">
@@ -86,18 +83,6 @@ export function GiftCardForm(p: Props) {
           </div>
         </fieldset>
 
-        <fieldset className="field">
-          <legend style={{ fontSize: 'var(--step-1)', fontFamily: 'var(--font-display)', marginBottom: 8 }}>{p.t.yourDetails}</legend>
-          <div className="form-grid two">
-            <Field label={p.t.name} name="purchaserName" error={e.purchaserName && p.t.errors.name}>
-              {(i) => <input className="input" id={i.id} name="purchaserName" autoComplete="name" required aria-invalid={i.invalid} aria-describedby={i.describedBy} />}
-            </Field>
-            <Field label={p.t.email} name="purchaserEmail" hint={p.t.whyEmail} error={e.purchaserEmail && p.t.errors.email}>
-              {(i) => <input className="input" id={i.id} name="purchaserEmail" type="email" autoComplete="email" required aria-invalid={i.invalid} aria-describedby={i.describedBy} />}
-            </Field>
-          </div>
-        </fieldset>
-
         <AnimatePresence initial={false}>
           {purpose === 'gift' ? (
             <motion.fieldset
@@ -127,40 +112,13 @@ export function GiftCardForm(p: Props) {
           ) : null}
         </AnimatePresence>
 
-        {p.methods.length > 1 ? (
-          <fieldset className="field">
-            <legend>{p.t.method}</legend>
-            <div className="filter-row" style={{ marginTop: 8 }}>
-              {p.methods.map((m) => (
-                <label key={m} className="check" style={{ gridTemplateColumns: '24px auto' }}>
-                  <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} />
-                  <span>{p.t.methods[m] ?? m}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : (
-          <input type="hidden" name="method" value={method} />
-        )}
-
-        <div className="field">
-          <label className="check">
-            <input type="checkbox" name="acceptTerms" required aria-invalid={Boolean(e.acceptTerms)} />
-            <span>
-              {p.t.terms}{' '}
-              <Link href={`/${p.locale}/legal/terms`} target="_blank">
-                {p.common.readMore}
-              </Link>
-            </span>
-          </label>
-          {e.acceptTerms ? <span className="field-error">{p.t.errors.terms}</span> : null}
-        </div>
+        <CheckoutFields t={p.checkout} gift={p.t} common={p.common} locale={p.locale} methods={p.methods} errors={e} method={method} onMethod={setMethod} policyHref={p.policyHref} />
 
         <div role="status" aria-live="polite">
           {errMsg ? <p className="form-status err">{errMsg}</p> : null}
         </div>
         <div>
-          <Submit label={p.t.submit} pending={p.common.sending} />
+          <Submit label={method === 'bank_transfer' ? p.checkout.submitBank : p.checkout.submitCard} pending={p.common.sending} />
         </div>
       </form>
 
@@ -168,9 +126,7 @@ export function GiftCardForm(p: Props) {
         <figure style={{ margin: 0 }}>
           <div className="gift-preview" style={p.cardDesignUrl ? { backgroundImage: `url(${p.cardDesignUrl})`, backgroundSize: 'cover' } : undefined}>
             {!p.cardDesignUrl ? (
-              <div className="art-field" aria-hidden="true">
-                <AuraStatic className="art-aura" rings={6} strokeOpacity={0.5} />
-              </div>
+              <div className="gift-art" aria-hidden="true"><Image src="/images/gift.webp" alt="" fill sizes="(min-width: 1000px) 520px, 100vw" /></div>
             ) : null}
             <span className="gift-preview-mark">{p.t.preview}</span>
             <span className="wordmark-name" style={{ color: 'var(--ivory)', position: 'relative' }}>
@@ -203,7 +159,7 @@ export function GiftCardForm(p: Props) {
           </div>
           {fee > 0 ? (
             <div>
-              <dt>{p.surcharge?.label || p.t.fee}</dt>
+              <dt>{p.checkout.amexFee}</dt>
               <dd>{fmt(fee)}</dd>
             </div>
           ) : null}

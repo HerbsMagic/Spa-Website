@@ -1,12 +1,16 @@
 import Link from 'next/link'
+import { localMediaUrl } from '@/lib/media-url'
 import type { Metadata } from 'next'
 import { Aura } from '@/components/Aura'
 import { ArticleCard, FaqList, JsonLd, PersonCard, ProgramCard, QuoteList, SectionLink } from '@/components/blocks'
 import { AuraQuiz } from '@/components/home/AuraQuiz'
-import { Hero } from '@/components/home/Hero'
+import { HeroLoom, type Intention } from '@/components/home/HeroLoom'
+import { RitualShowcase } from '@/components/home/RitualShowcase'
+import { RitualJourney, type JourneyCopy } from '@/components/home/RitualJourney'
 import { Rail, Spotlight, TiltGiftCard } from '@/components/home/Playful'
 import { IconArrow } from '@/components/icons'
 import { Media } from '@/components/Media'
+import { procedureArtwork } from '@/lib/artwork'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getActiveLocales, getGiftCardPublic, getGlobal, getSiteSettings, getTestimonials, listPublic } from '@/lib/data'
 import { formatMoney } from '@/lib/money'
@@ -41,7 +45,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
     getGlobal('home-page', locale),
     getSiteSettings(locale),
     listPublic('procedures', { locale, limit: 6, where: { featured: { equals: true } } }),
-    listPublic('procedures', { locale, limit: 200, depth: 0 }),
+    listPublic('procedures', { locale, limit: 200, depth: 1 }),
     listPublic('programs', { locale, limit: 8 }),
     listPublic('specialists', { locale, limit: 4 }),
     getTestimonials(locale, 3),
@@ -72,6 +76,32 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
     sortOrder: p.sortOrder ?? 100,
     priceLabel: minPrice(p),
   }))
+  // Featured procedures first, then the rest of the menu, up to six rituals.
+  const featuredIds = new Set(featured.map((p) => p.id))
+  const ritualSource = [...featured, ...[...allProcs].filter((p) => !featuredIds.has(p.id)).sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100))].slice(0, 6)
+  const rituals = ritualSource.map((p) => {
+    const cat = typeof p.category === 'object' && p.category ? p.category : null
+    const img = typeof p.heroImage === 'object' && p.heroImage ? localMediaUrl((p.heroImage as MediaDoc).url) : null
+    return {
+      id: p.id,
+      title: p.title,
+      summary: p.summary,
+      category: cat?.title ?? null,
+      href: L(`/procedures/${p.slug}`),
+      image: img || procedureArtwork(cat?.slug, p.slug),
+      minutes: (p.options ?? []).map((o) => o.minutes),
+      priceLabel: minPrice(p),
+      experience: (p.experience ?? []) as string[],
+    }
+  })
+  // One matching ritual per hero intention: featured first, then menu order.
+  const heroRituals: Partial<Record<Intention, { title: string; href: string; minutes: number[]; priceLabel: string | null }>> = {}
+  for (const k of ['deep', 'gentle', 'restore', 'face'] as Intention[]) {
+    const m = quizItems.filter((q) => q.experience.includes(k)).sort((a, b) => Number(b.featured) - Number(a.featured) || a.sortOrder - b.sortOrder)[0]
+    if (m) heroRituals[k] = { title: m.title, href: m.href, minutes: m.minutes, priceLabel: m.priceLabel }
+  }
+  const aroma = allProcs.find((p) => p.slug === 'sultan-four-hands-massage') ?? allProcs.find((p) => (p.experience ?? []).includes('gentle'))
+  const aromaHref = aroma ? L(`/procedures/${aroma.slug}`) : L('/procedures')
   const campaignActive = home.campaign?.active && home.campaign.text && (!home.campaign.endsAt || new Date(home.campaign.endsAt) > new Date())
 
   return (
@@ -83,15 +113,22 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
         </div>
       ) : null}
 
-      <Hero
+      <HeroLoom
         heading={home.heroHeading}
         text={home.heroText}
         primary={{ label: home.primaryCta?.label || t.common.enquire, href: home.primaryCta?.href || L('/contact#enquiry') }}
         secondary={{ label: home.secondaryCta?.label || t.nav.procedures, href: home.secondaryCta?.href || L('/procedures') }}
-        principles={(home.principles ?? []).map((p) => ({ title: p.title, text: p.text }))}
         video={video?.url ? { src: video.url, poster: poster?.url } : null}
-        t={{ ...h.breathe, pause: t.common.pause, play: t.common.play }}
-        finderHref="#discover"
+        principles={(home.principles ?? []).map((p) => ({ title: p.title, text: p.text }))}
+        rituals={heroRituals}
+        browseHref={L('/procedures')}
+        enquireHref={L('/contact#enquiry')}
+        t={{
+          ...h.tension,
+          steps: h.tension.steps as [string, string, string, string],
+          pause: t.common.pause,
+          play: t.common.play,
+        }}
       />
 
       {/* Discovery routes */}
@@ -140,40 +177,25 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
         </section>
       ) : null}
 
-      {/* Procedures */}
-      {featured.length ? (
-        <section className="section" aria-labelledby="proc-title">
-          <div className="container">
-            <div className="section-head">
-              <h2 id="proc-title" className="reveal-heading">
-                {h.proceduresTitle}
-              </h2>
-              <SectionLink href={L('/procedures')} label={t.procedures.priceList} />
-            </div>
-            <ul className="proc-list">
-              {featured.map((p) => (
-                <li key={p.id} className="proc-row">
-                  <div>
-                    {typeof p.category === 'object' && p.category ? <div className="proc-cat">{p.category.title}</div> : null}
-                    <h3>
-                      <Link href={L(`/procedures/${p.slug}`)}>{p.title}</Link>
-                    </h3>
-                    <p className="proc-summary">{p.summary}</p>
-                  </div>
-                  <dl className="price-table tabular">
-                    <div>
-                      <dt>{(p.options ?? []).map((o) => `${o.minutes} ${t.common.min}`).join(' / ')}</dt>
-                      <dd>{minPrice(p) ?? t.common.priceOnRequest}</dd>
-                    </div>
-                  </dl>
-                  <Link className="route-arrow" href={L(`/procedures/${p.slug}`)} aria-label={`${t.common.readMore}: ${p.title}`}>
-                    <IconArrow />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+      {/* A visit, in four movements: pinned scroll story + blend game */}
+      <RitualJourney copy={h.journey as JourneyCopy} aromaHref={aromaHref} />
+
+      {/* Signature rituals: product-showcase carousel */}
+      {rituals.length >= 3 ? (
+        <RitualShowcase
+          items={rituals}
+          copy={{
+            ...h.rituals,
+            enquire: t.common.enquire,
+            enquireHref: L('/contact#enquiry'),
+            onRequest: t.common.priceOnRequest,
+            priceList: t.procedures.priceList,
+            min: t.common.min,
+            priceListHref: L('/procedures'),
+            words: h.quiz.names.feel,
+            feelLabels: { ...t.finder.q.feel.a, none: h.rituals.feelNone },
+          }}
+        />
       ) : null}
 
       {/* Programs rail */}
@@ -227,7 +249,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
         <section className="section surface-linen" aria-labelledby="about-title">
           <div className="container split">
             <div className="media-arch">
-              <Media media={(home.aboutImage as MediaDoc) ?? poster} sizes="(min-width: 900px) 45vw, 100vw" fallback="linen" />
+              <Media media={home.aboutImage as MediaDoc} sizes="(min-width: 900px) 45vw, 100vw" fallbackSrc="/images/home-about.webp" />
             </div>
             <div>
               <h2 id="about-title" className="reveal-heading">

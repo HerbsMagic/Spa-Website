@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
   experimental: { webpackMemoryOptimizations: true, cpus: 1 },
   serverExternalPackages: ['pdfkit', 'embedded-postgres'],
   images: {
-    localPatterns: [{ pathname: '/api/media/file/**' }],
+    localPatterns: [{ pathname: '/api/media/file/**' }, { pathname: '/images/**', search: '' }, { pathname: '/centre/**', search: '' }],
     formats: ['image/avif', 'image/webp'],
   },
   async headers() {
