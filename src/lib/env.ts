@@ -17,6 +17,10 @@ const schema = z.object({
   BOG_CALLBACK_PUBLIC_KEY: z.string().optional().default(''),
   PRIVATE_STORAGE_DIR: z.string().default('.private-storage'),
   SETUP_BOOTSTRAP_SECRET: z.string().optional().default(''),
+  // Serverless hosting (Vercel). All optional: unset means local disk and `pnpm worker`.
+  BLOB_READ_WRITE_TOKEN: z.string().optional().default(''), // public store: CMS media
+  PRIVATE_BLOB_READ_WRITE_TOKEN: z.string().optional().default(''), // private store: invoices
+  CRON_SECRET: z.string().optional().default(''),
 })
 
 export type Env = z.infer<typeof schema>

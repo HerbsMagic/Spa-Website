@@ -8,6 +8,14 @@
 | Worker | `pnpm worker` | Orders are still saved, but invoices, emails and reconciliation queue up until it restarts. Nothing is lost. |
 | PostgreSQL (managed, UTF-8, daily backups + PITR) | — | Site down |
 
+## Hosting on Vercel
+
+1. Add a hosted PostgreSQL database and run `pnpm migrate` against it before the first visit and after each schema change.
+2. Create two Blob stores. Put the public store's token in `BLOB_READ_WRITE_TOKEN` (media) and the private store's token in `PRIVATE_BLOB_READ_WRITE_TOKEN` (invoices).
+3. Set `DATABASE_URL`, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SITE_URL`, `APP_ENV`, `CRON_SECRET`, the `SMTP_*` values and, for card payments, `PAYMENT_PROVIDER` and `BOG_*`. Redeploy.
+
+There is no worker process. Jobs run right after the request that queues them, and `vercel.json` runs the queue once a day (04:00 UTC) for retries, payment reconciliation and retention. Once a day is the most the Hobby plan allows; on Pro, change the schedule to `*/10 * * * *` so reconciliation and retries happen every 10 minutes.
+
 ## Daily staff tasks
 
 - **Operations → Gift card orders:** filter *Paid* + *New / Awaiting Confirmation*. Check each order, then change its gift card status to *Awaiting Gift Card Preparation* and save. That confirms the order and emails the customer. Prepare and deliver the card outside the website, then set *Completed*.

@@ -40,6 +40,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: { webpackMemoryOptimizations: true, cpus: 1 },
   serverExternalPackages: ['pdfkit', 'embedded-postgres'],
+  // Invoice rendering reads these from disk at runtime, so serverless bundles must include them.
+  outputFileTracingIncludes: {
+    '/**': ['./assets/fonts/**', './content/client/brand/aura-plus-logo.png'],
+  },
   images: {
     localPatterns: [{ pathname: '/api/media/file/**' }, { pathname: '/images/**', search: '' }, { pathname: '/centre/**', search: '' }],
     formats: ['image/avif', 'image/webp'],

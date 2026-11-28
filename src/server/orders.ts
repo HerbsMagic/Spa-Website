@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { z } from 'zod'
+import { runJobsSoon } from '@/server/jobs-kick'
 import { audit } from '@/lib/audit'
 import { env, siteUrl } from '@/lib/env'
 import { formatMoney, surchargeMinor } from '@/lib/money'
@@ -349,6 +350,7 @@ export async function issueInvoiceFor(payload: Payload, orderId: number, req?: P
       },
     }).then(async (invoice) => {
       await payload.jobs.queue({ task: 'issueInvoice', input: { orderId: String(order.id) }, req: req as PayloadRequest })
+      await runJobsSoon(payload)
       return invoice
     })
   } catch (err) {

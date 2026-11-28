@@ -1,4 +1,5 @@
 import type { Payload, PayloadRequest } from 'payload'
+import { runJobsSoon } from '@/server/jobs-kick'
 
 export type QueueEmailInput = {
   template: string
@@ -53,6 +54,7 @@ export async function queueEmail(payload: Payload, input: QueueEmailInput, req?:
     await payload.jobs.queue({ task: 'sendEmail', input: { notificationId: String(n.id) }, req: req as PayloadRequest | undefined })
     created.push(n.id)
   }
+  if (created.length) await runJobsSoon(payload)
   return created
 }
 

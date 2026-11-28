@@ -1,6 +1,7 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { seoPlugin } from '@payloadcms/plugin-seo'
+import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
@@ -124,6 +125,10 @@ export default buildConfig({
   sharp,
   jobs: {
     tasks,
+    // GET /api/payload-jobs/run: signed-in staff, or the Vercel Cron bearer secret.
+    access: {
+      run: ({ req }) => Boolean(req.user) || (Boolean(e.CRON_SECRET) && req.headers.get('authorization') === `Bearer ${e.CRON_SECRET}`),
+    },
     // In development the web server runs jobs. In production run `pnpm worker`
     // as a separate always-on process (see docs/runbooks/operations.md).
     autoRun: e.APP_ENV === 'development' ? [{ cron: '*/10 * * * * *', queue: 'default', limit: 20 }] : undefined,
@@ -133,6 +138,16 @@ export default buildConfig({
     }),
   },
   plugins: [
+    // CMS media goes to a public Vercel Blob store when a token is set; local disk otherwise.
+    vercelBlobStorage({
+      enabled: Boolean(e.BLOB_READ_WRITE_TOKEN),
+      // Keep the same database columns with or without a token, so one set of migrations fits both.
+      alwaysInsertFields: true,
+      token: e.BLOB_READ_WRITE_TOKEN,
+      collections: { media: true },
+      // Upload from the browser: serverless request bodies are capped at 4.5 MB.
+      clientUploads: true,
+    }),
     seoPlugin({
       collections: ['procedures', 'programs', 'specialists', 'articles', 'legal-pages'],
       globals: ['home-page', 'about-page', 'corporate-page', 'herbaura-page'],

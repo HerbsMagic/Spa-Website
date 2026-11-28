@@ -409,6 +409,8 @@ export interface Media {
    * If an identifiable customer appears, reference the documented permission here.
    */
   personConsent?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1888,6 +1890,8 @@ export interface MediaSelect<T extends boolean = true> {
   licence?: T;
   credit?: T;
   personConsent?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
